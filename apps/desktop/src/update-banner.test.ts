@@ -137,7 +137,8 @@ test("«Закрыть» не заглушает автопроверку", asyn
 });
 
 test("нет прав на запись: сообщение и открытие страницы выпуска через Rust", async () => {
-  const releaseUrl = "https://github.com/syper-freedm/NimMD/releases/tag/v0.2.0";
+  const releaseUrl =
+    "https://github.com/syper-freedm/NimMD/releases/tag/v0.2.0";
   current = {
     kind: "failed",
     message:
@@ -184,9 +185,12 @@ test("«Что нового» сбрасывается после переход
 });
 
 test("недоступный Rust не ломает окно", async () => {
-  mockIPC(() => {
-    throw new Error("IPC недоступен");
-  }, { shouldMockEvents: true });
+  mockIPC(
+    () => {
+      throw new Error("IPC недоступен");
+    },
+    { shouldMockEvents: true },
+  );
   await mountUpdateBanner(app);
   expect(banner()).toBeNull();
 });

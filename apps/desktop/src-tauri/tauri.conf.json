@@ -47,7 +47,10 @@
     "fileAssociations": [
       {
         "ext": ["md", "markdown", "mdown", "mkd"],
-        "contentTypes": ["net.daringfireball.markdown", "io.github.syper-freedm.nimmd.markdown-extended"],
+        "contentTypes": [
+          "net.daringfireball.markdown",
+          "io.github.syper-freedm.nimmd.markdown-extended"
+        ],
         "name": "Markdown",
         "mimeType": "text/markdown",
         "role": "Editor"

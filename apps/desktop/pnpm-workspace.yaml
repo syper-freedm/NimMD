@@ -1,6 +1,12 @@
 ignoreScripts: true
 # pnpm задаёт возраст релиза в минутах: 7 суток.
 minimumReleaseAge: 10080
+# Исключение возраста релиза только для точечных исправлений безопасности (OSV-Scanner).
+minimumReleaseAgeExclude:
+  - minimatch@11.0.10
+  - cross-spawn@7.1.1
 overrides:
-  # GHSA-g3hv-75wg-m249: убрать после перехода ESLint/typescript-eslint на minimatch 11.
-  minimatch: 11.0.6
+  # GHSA-g3hv-75wg-m249, GHSA-3924-r96c-gp9w, GHSA-c859-jr93-m5j4, GHSA-cf2h-pxjq-68xw, GHSA-hqmv-qgp3-jx75: убрать после перехода ESLint/typescript-eslint на безопасную версию minimatch.
+  minimatch: 11.0.10
+  # GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f: точечное исправление инъекции команд/аргументов в cross-spawn.
+  cross-spawn: 7.1.1

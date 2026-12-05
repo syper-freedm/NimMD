@@ -242,6 +242,7 @@ fn open_regular(path: &Path) -> io::Result<Handle> {
         )?)
     };
     #[cfg(not(unix))]
+    // nosemgrep: rust.actix.path-traversal.tainted-path.tainted-path -- десктопное приложение открывает локальный файл, выбранный пользователем
     let file = File::open(path)?;
 
     if !file.metadata()?.is_file() {

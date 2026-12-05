@@ -1,11 +1,29 @@
 import { execFileSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { allowedLicenses, licenseErrors, npmLicenses } from "./check-npm-licenses.mjs";
+import {
+  allowedLicenses,
+  licenseErrors,
+  npmLicenses,
+} from "./check-npm-licenses.mjs";
 
+const HTML_ENTITIES = {
+  "&": "&amp;",
+  "<": "&lt;",
+  ">": "&gt;",
+  '"': "&quot;",
+  "'": "&#39;",
+};
 const escapeHtml = (text) =>
-  text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+  text.replace(/[&<>"']/g, (ch) => HTML_ENTITIES[ch]);
 
 export function npmNotices(byLicense) {
   const notices = new Map();
@@ -14,22 +32,32 @@ export function npmNotices(byLicense) {
       // Esbuild и его платформенный бинарник используются только при сборке Mermaid.
       if (pkg.name === "esbuild" || pkg.name.startsWith("@esbuild/")) continue;
       for (const path of pkg.paths) {
-        const { version } = JSON.parse(readFileSync(join(path, "package.json"), "utf8"));
+        const { version } = JSON.parse(
+          readFileSync(join(path, "package.json"), "utf8"),
+        );
         const name = `${pkg.name} ${version}`;
         if (notices.has(name)) continue;
         const files = readdirSync(path, { withFileTypes: true })
-          .filter((file) => file.isFile() && /^(licen[cs]es?|copying|notice)([._-]|$)/i.test(file.name))
+          .filter(
+            (file) =>
+              file.isFile() &&
+              /^(licen[cs]es?|copying|notice)([._-]|$)/i.test(file.name),
+          )
           .map((file) => file.name)
           .sort();
         if (!files.some((file) => !/^notice/i.test(file))) {
           throw new Error(`${name}: файл лицензии не найден`);
         }
-        const text = files.map((file) => readFileSync(join(path, file), "utf8")).join("\n\n");
+        const text = files
+          .map((file) => readFileSync(join(path, file), "utf8"))
+          .join("\n\n");
         notices.set(name, { name, license, text });
       }
     }
   }
-  return [...notices.values()].sort((a, b) => a.name.localeCompare(b.name, "en"));
+  return [...notices.values()].sort((a, b) =>
+    a.name.localeCompare(b.name, "en"),
+  );
 }
 
 export function renderLicenses(rust, npm, assets = []) {
@@ -45,9 +73,12 @@ export function renderLicenses(rust, npm, assets = []) {
     return `<details><summary>${escapeHtml(name)}</summary><ul>${items.join("")}</ul><pre>${escapeHtml(text)}</pre></details>`;
   });
   const notices = (entries) =>
-    entries.map(({ name, license, text }) =>
-      `<details><summary>${escapeHtml(name)} — ${escapeHtml(license)}</summary><pre>${escapeHtml(text)}</pre></details>`,
-    ).join("\n");
+    entries
+      .map(
+        ({ name, license, text }) =>
+          `<details><summary>${escapeHtml(name)} — ${escapeHtml(license)}</summary><pre>${escapeHtml(text)}</pre></details>`,
+      )
+      .join("\n");
   return `<!doctype html>
 <html lang="ru">
 <head>
@@ -81,30 +112,55 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const read = (file) => readFileSync(join(root, file), "utf8");
   const allowed = allowedLicenses(read("deny.toml"));
   const dependencies = {};
-  for (const [dir, prod] of [["apps/desktop", true], ["packages/vendor", false]]) {
+  for (const [dir, prod] of [
+    ["apps/desktop", true],
+    ["packages/vendor", false],
+  ]) {
     const inventory = npmLicenses(join(root, dir), prod);
-    if (!Object.keys(inventory).length) throw new Error(`${dir}: зависимости не установлены`);
+    if (!Object.keys(inventory).length)
+      throw new Error(`${dir}: зависимости не установлены`);
     const errors = licenseErrors(dir, inventory, allowed);
     if (errors.length) throw new Error(errors.join("\n"));
     for (const [license, packages] of Object.entries(inventory)) {
       (dependencies[license] ??= []).push(...packages);
     }
   }
-  const { licenses } = JSON.parse(execFileSync("cargo", [
-    "about", "generate", "--config", "about.toml", "--format", "json",
-    "--workspace", "--features", "nimmd-desktop/custom-protocol", "--locked", "--fail",
-  ], {
-    cwd: root,
-    encoding: "utf8",
-    maxBuffer: 8 * 1024 * 1024,
-  }));
-  const sysroot = execFileSync(process.env.RUSTC ?? "rustc", ["--print", "sysroot"], {
-    cwd: root,
-    encoding: "utf8",
-  }).trim();
+  const { licenses } = JSON.parse(
+    execFileSync(
+      "cargo",
+      [
+        "about",
+        "generate",
+        "--config",
+        "about.toml",
+        "--format",
+        "json",
+        "--workspace",
+        "--features",
+        "nimmd-desktop/custom-protocol",
+        "--locked",
+        "--fail",
+      ],
+      {
+        cwd: root,
+        encoding: "utf8",
+        maxBuffer: 8 * 1024 * 1024,
+      },
+    ),
+  );
+  const sysroot = execFileSync(
+    process.env.RUSTC ?? "rustc",
+    ["--print", "sysroot"],
+    {
+      cwd: root,
+      encoding: "utf8",
+    },
+  ).trim();
   const stdlib = join(sysroot, "share/doc/rust/COPYRIGHT-library.html");
   if (!existsSync(stdlib)) {
-    throw new Error(`Не найдено лицензионное уведомление стандартной библиотеки Rust: ${stdlib}`);
+    throw new Error(
+      `Не найдено лицензионное уведомление стандартной библиотеки Rust: ${stdlib}`,
+    );
   }
   const vite = JSON.parse(read("apps/desktop/node_modules/vite/package.json"));
   const assets = [
@@ -137,5 +193,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const output = join(root, "target");
   mkdirSync(output, { recursive: true });
   copyFileSync(stdlib, join(output, "RUST_STDLIB_COPYRIGHT.html"));
-  writeFileSync(join(output, "THIRD_PARTY_LICENSES.html"), renderLicenses(licenses, npmNotices(dependencies), assets));
+  writeFileSync(
+    join(output, "THIRD_PARTY_LICENSES.html"),
+    renderLicenses(licenses, npmNotices(dependencies), assets),
+  );
 }

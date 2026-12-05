@@ -1,6 +1,8 @@
 # elkjs (EPL-2.0) не устанавливается: лицензия вне белого списка (спек 12), импорт закрыт elk-stub.js
 overrides:
   elkjs: "-"
+  # GHSA-hrxw-jjj6-2g2j, GHSA-qm7q-q8h9-jg8q: точечное исправление уязвимостей в dompurify.
+  dompurify: 3.5.0
 # Скрипты установки не выполняются (.npmrc ignore-scripts); esbuild берёт бинарник из платформенного optional-пакета
 allowBuilds:
   esbuild: false

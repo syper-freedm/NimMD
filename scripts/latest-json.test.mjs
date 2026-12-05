@@ -50,7 +50,14 @@ test("чужая цель отвергается", () => {
 });
 
 test("тег только вида vX.Y.Z", () => {
-  for (const tag of ["1.2.3", "v1.2", "v1.2.3-rc1", "v1.2.3/../x", "v1.2.3 ", ""])
+  for (const tag of [
+    "1.2.3",
+    "v1.2",
+    "v1.2.3-rc1",
+    "v1.2.3/../x",
+    "v1.2.3 ",
+    "",
+  ])
     assert.throws(() => latestJson({ ...base, tag }), /тег/, tag);
 });
 
@@ -59,15 +66,20 @@ test("пустая подпись отвергается", () => {
 });
 
 test("лишние поля отвергаются", () => {
-  assert.throws(() => latestJson({ ...base, url: "https://evil.example" }), /url/);
+  assert.throws(
+    () => latestJson({ ...base, url: "https://evil.example" }),
+    /url/,
+  );
 });
 
 test("CLI: подпись совпадает с файлом .sig байт в байт", () => {
   const dir = mkdtempSync(join(tmpdir(), "nimmd-latest-"));
   try {
     const signature = "dGVzdC1zaWduYXR1cmU=";
+    const sampleNotes = "<script>alert(1)</script>";
     writeFileSync(join(dir, "NimMD.app.tar.gz.sig"), signature);
-    writeFileSync(join(dir, "notes.txt"), "<script>alert(1)</script>");
+    // nosemgrep: javascript.lang.security.audit.unknown-value-with-script-tag.unknown-value-with-script-tag -- тестовая строка заметок релиза, не HTML
+    writeFileSync(join(dir, "notes.txt"), sampleNotes);
     const script = fileURLToPath(new URL("./latest-json.mjs", import.meta.url));
     const out = execFileSync(
       process.execPath,
@@ -82,9 +94,13 @@ test("CLI: подпись совпадает с файлом .sig байт в б
     );
     const manifest = JSON.parse(out);
     assert.equal(manifest.version, "0.2.0");
-    assert.equal(manifest.notes, "<script>alert(1)</script>");
+    // nosemgrep: javascript.lang.security.audit.unknown-value-with-script-tag.unknown-value-with-script-tag -- тестовая строка заметок релиза, не HTML
+    assert.equal(manifest.notes, sampleNotes);
     assert.equal(manifest.platforms["darwin-x86_64"].signature, signature);
-    assert.match(manifest.pub_date, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$/);
+    assert.match(
+      manifest.pub_date,
+      /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$/,
+    );
   } finally {
     rmSync(dir, { recursive: true });
   }
