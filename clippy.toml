@@ -1,0 +1,5 @@
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+# Имена продукта и форматов в doc-комментариях пишутся без обратных кавычек
+doc-valid-idents = ["NimMD", "KaTeX", "MathML", ".."]

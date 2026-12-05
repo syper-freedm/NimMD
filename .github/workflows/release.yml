@@ -1,0 +1,65 @@
+name: Release
+
+# Выпуск по тегу vX.Y.Z: подписанная сборка и публикация файлов в GitHub Releases.
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: macos-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: taiki-e/install-action@1e29709c0ec63babbe8f266397a465f29a825f91 # v2.87.31
+        with:
+          tool: just
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "26.13.0"
+          package-manager-cache: false
+      - name: Проверить тег и ключ подписи
+        env:
+          TAG: ${{ github.ref_name }}
+          HAS_SIGNING_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+        run: |
+          version=$(node -p 'require("./apps/desktop/src-tauri/tauri.conf.json").version')
+          if [[ $TAG != "v$version" ]]; then
+              echo "::error::Тег $TAG не совпадает с версией v$version из tauri.conf.json. Сборка не запущена."
+              exit 1
+          fi
+          if [[ $HAS_SIGNING_KEY != true ]]; then
+              echo '::error::Секрет TAURI_SIGNING_PRIVATE_KEY не задан. Сборка не запущена.'
+              exit 1
+          fi
+      - name: Установить pnpm
+        run: npm install --global pnpm@12.21.0 # zizmor: ignore[adhoc-packages] версия закреплена
+      - name: Установить инструменты упаковки
+        run: |
+          cargo install --locked cbindgen --version 0.29.4
+          cargo install --locked cargo-about --version 0.9.3 --features cli
+      - name: Собрать выпуск
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+        run: just build-macos
+      - name: Опубликовать выпуск
+        env:
+          TAG: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          target=$(rustc -vV | sed -n 's/^host: //p')
+          dir="target/macos-release/$target"
+          # Заметки для окна обновления — сообщение тега; оно показывается как простой текст.
+          git for-each-ref --format='%(contents)' "refs/tags/$TAG" > "$RUNNER_TEMP/notes.txt"
+          node scripts/latest-json.mjs "$TAG" "$target" "$dir/NimMD.app.tar.gz.sig" "$RUNNER_TEMP/notes.txt" > "$dir/latest.json"
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes \
+              --title "NimMD ${TAG#v}" \
+              "$dir/NimMD.dmg" "$dir/NimMD.app.tar.gz" "$dir/NimMD.app.tar.gz.sig" "$dir/latest.json"
