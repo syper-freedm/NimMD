@@ -15,7 +15,17 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use minisign_verify::{PublicKey, Signature};
 use semver::Version;
 
-const VERSION: &str = "0.2.0";
+fn current_version() -> Version {
+    let config: serde_json::Value = serde_json::from_slice(
+        &fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("tauri.conf.json")).unwrap(),
+    )
+    .unwrap();
+    Version::parse(config["version"].as_str().unwrap()).unwrap()
+}
+
+fn next_version(current: &Version) -> String {
+    format!("{}.{}.0", current.major, current.minor + 1)
+}
 
 fn desktop_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("..")
@@ -67,7 +77,7 @@ struct Signed {
     public: String,
 }
 
-fn sign_sample() -> Signed {
+fn sign_sample(version: &str) -> Signed {
     let dir = tempfile::tempdir().unwrap();
     let key = dir.path().join("updater.key");
     signer(&[
@@ -88,7 +98,7 @@ fn sign_sample() -> Signed {
         "--password",
         "",
         "--app-version",
-        VERSION,
+        version,
         archive.to_str().unwrap(),
     ]);
     let signature_path = dir.path().join("NimMD.app.tar.gz.sig");
@@ -112,7 +122,8 @@ fn flip(base64: &str) -> String {
 
 #[test]
 fn valid_signature_is_accepted_and_tampering_is_rejected() {
-    let signed = sign_sample();
+    let next = next_version(&current_version());
+    let signed = sign_sample(&next);
     assert!(verify(&signed.data, &signed.signature, &signed.public));
 
     let mut changed = signed.data.clone();
@@ -130,23 +141,21 @@ fn valid_signature_is_accepted_and_tampering_is_rejected() {
 
 #[test]
 fn signature_of_another_key_is_rejected() {
-    let first = sign_sample();
-    let second = sign_sample();
+    let next = next_version(&current_version());
+    let first = sign_sample(&next);
+    let second = sign_sample(&next);
     assert!(!verify(&first.data, &first.signature, &second.public));
 }
 
 #[test]
 fn local_manifest_announces_a_newer_version_than_the_app_and_matches_the_signature() {
-    let signed = sign_sample();
-    let config: serde_json::Value = serde_json::from_slice(
-        &fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("tauri.conf.json")).unwrap(),
-    )
-    .unwrap();
-    let current = Version::parse(config["version"].as_str().unwrap()).unwrap();
+    let current = current_version();
+    let next = next_version(&current);
+    let signed = sign_sample(&next);
 
     let manifest: serde_json::Value = serde_json::from_slice(&run(Command::new("node")
         .arg(repo_dir().join("scripts/latest-json.mjs"))
-        .arg(format!("v{VERSION}"))
+        .arg(format!("v{next}"))
         .arg("aarch64-apple-darwin")
         .arg(&signed.signature_path)))
     .unwrap();
