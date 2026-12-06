@@ -74,3 +74,38 @@ rules:
     paths:
       include: ["/apps/desktop/src-tauri/capabilities/**"]
     pattern-regex: '"(fs|shell|process|http):[a-z-]+"'
+
+  - id: nimmd-quicklook-csp-weak
+    message: "CSP и изоляция WKWebView Quick Look не ослабляются: запрещены unsafe-eval, unsafe-inline/wildcard/HTTP(S) в script-src и default-src, HTTP(S) в url-filter, loadHTMLString/loadFileURL, персистентный websiteDataStore и файловый доступ WebKit"
+    severity: ERROR
+    languages: [swift]
+    paths:
+      include: ["/apps/macos-quicklook/**"]
+    pattern-either:
+      - pattern-regex: "script-src[^;\"\\n]*('unsafe-inline'|'unsafe-eval'|\\*|https?:)"
+      - pattern-regex: "default-src[^;\"\\n]*(\\*|'unsafe-inline'|'unsafe-eval'|https?:)"
+      - pattern-regex: "\"url-filter\"\\s*:\\s*\"[^\"]*https?:"
+      - pattern: $W.loadHTMLString(...)
+      - pattern: $W.loadFileURL(...)
+      - pattern: $C.websiteDataStore = .default()
+      - pattern: $C.websiteDataStore = WKWebsiteDataStore.default()
+      - pattern: $P.javaScriptCanOpenWindowsAutomatically = true
+      - pattern-regex: '\b(allowFileAccessFromFileURLs|allowUniversalAccessFromFileURLs)\b'
+
+  - id: nimmd-quicklook-offline-rules
+    message: "WKWebView Quick Look обязан подключать офлайн-правила WKContentRuleList через userContentController.add(...)"
+    severity: ERROR
+    languages: [swift]
+    paths:
+      include: ["/apps/macos-quicklook/**"]
+    patterns:
+      - pattern: |
+          let $CFG = WKWebViewConfiguration()
+          ...
+          let $WV = WKWebView(..., configuration: $CFG)
+      - pattern-not: |
+          let $CFG = WKWebViewConfiguration()
+          ...
+          $CFG.userContentController.add($RULES)
+          ...
+          let $WV = WKWebView(..., configuration: $CFG)

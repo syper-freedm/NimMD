@@ -24,6 +24,9 @@ jobs:
       - name: Установить pnpm
         run: npm install --global pnpm@12.21.0 # zizmor: ignore[adhoc-packages] версия закреплена
       - run: just desktop-check
+      - name: Установить cbindgen
+        run: cargo install --locked cbindgen --version 0.29.4
+      - run: just quicklook-check
       - run: just clippy
       - run: just test
       # Порог Apple Silicon с запасом ×3 для общего раннера.
@@ -32,9 +35,7 @@ jobs:
           NIMMD_BENCH_FACTOR: "3"
       - name: Установить инструменты упаковки
         if: github.event_name == 'workflow_dispatch'
-        run: |
-          cargo install --locked cbindgen --version 0.29.4
-          cargo install --locked cargo-about --version 0.9.3 --features cli
+        run: cargo install --locked cargo-about --version 0.9.3 --features cli
       - name: Проверить сборку установочного образа
         if: github.event_name == 'workflow_dispatch'
         run: |
