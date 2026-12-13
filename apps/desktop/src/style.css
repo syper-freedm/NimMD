@@ -1,10 +1,91 @@
+:root {
+  --selection-bg: rgb(9 105 218 / 0.14);
+  --selection-bg-focused: rgb(9 105 218 / 0.24);
+  --button-hover: #eaeef2;
+}
+
+@media (prefers-color-scheme: dark) {
+  [data-theme="auto"] {
+    --selection-bg: rgb(68 147 248 / 0.22);
+    --selection-bg-focused: rgb(68 147 248 / 0.36);
+    --button-hover: #212830;
+  }
+}
+
+[data-theme="dark"] {
+  --selection-bg: rgb(68 147 248 / 0.22);
+  --selection-bg-focused: rgb(68 147 248 / 0.36);
+  --button-hover: #212830;
+}
+
+#app {
+  min-height: 100vh;
+}
+
+#launch-notice {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 1;
+  max-width: 46rem;
+  max-height: 40vh;
+  margin: 0 auto;
+  background: var(--bg-subtle);
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
+#launch-notice:not(:empty) {
+  padding: 0.5rem 1rem;
+  border-bottom: 1px solid var(--border);
+}
+
 #update-banner {
   max-width: 46rem;
   margin: 0 auto;
 }
 
-#update-banner button {
+#update-banner button,
+.banner button,
+.cm-editor button {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-subtle);
+  color: var(--fg);
+  cursor: pointer;
+  font: inherit;
+}
+
+#update-banner button:hover,
+.banner button:hover,
+.cm-editor button:hover {
+  background: var(--button-hover);
+}
+
+#update-banner button:focus-visible,
+.banner button:focus-visible,
+.cm-editor button:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+}
+
+#update-banner button,
+.banner button {
+  padding: 0.3em 0.75em;
   margin-inline-end: 0.5em;
+  margin-top: 0.25em;
+}
+
+.cm-editor button {
+  padding: 0.3rem 0.75rem;
+}
+
+.cm-editor button.frontmatter {
+  color: var(--fg-muted);
+  font-size: 0.875rem;
+}
+
+.cm-editor button.frontmatter:hover {
+  color: var(--fg);
 }
 
 #update-banner pre {
@@ -21,6 +102,29 @@
 
 .launch-summary h1 {
   font-size: 1.5rem;
+}
+
+.launch-summary.empty-state {
+  padding: 3rem 1.5rem 2rem;
+}
+
+.empty-state-lead {
+  margin: 1rem 0 0.75rem;
+}
+
+.empty-state-hints {
+  margin: 0 0 1.25rem;
+  padding-inline-start: 1.25rem;
+}
+
+.empty-state-hints li {
+  margin: 0.4rem 0;
+}
+
+.empty-state-note {
+  color: var(--fg-muted);
+  font-size: 0.875rem;
+  margin: 0;
 }
 
 .document-path {

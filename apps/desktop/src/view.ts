@@ -4,7 +4,9 @@ import {
   showBlockMessage,
   type RenderedView,
 } from "./document-fragment";
+import "./style.css";
 import type { Launch } from "./launch";
+import { isDarkTheme, watchTheme } from "./theme";
 import { documentShown, mountUpdateBanner } from "./update-banner";
 
 import {
@@ -22,7 +24,12 @@ import {
 const viewError =
   "Не удалось показать документ. Закройте окно и откройте файл снова.";
 
-async function renderBlocks(main: HTMLElement): Promise<void> {
+const diagramWatchers = new WeakMap<HTMLElement, () => void>();
+
+async function renderBlocks(
+  main: HTMLElement,
+  root: HTMLElement,
+): Promise<void> {
   const math: Block[] = [];
   const diagrams: Block[] = [];
   let total = 0;
@@ -48,7 +55,34 @@ async function renderBlocks(main: HTMLElement): Promise<void> {
     (formula ? math : diagrams).push({ node, source });
     total += source.length;
   }
+  let renderedDark = isDarkTheme(main.ownerDocument);
   await Promise.all([renderMath(math), renderDiagrams(diagrams)]);
+  if (!diagrams.length || !main.isConnected) return;
+
+  let stop = () => {};
+  const rerender = (dark: boolean) => {
+    if (!main.isConnected) {
+      stop();
+      return;
+    }
+    if (dark === renderedDark) return;
+    const active = diagrams.filter(
+      ({ node }) => node.isConnected && node.querySelector(":scope > svg"),
+    );
+    if (!active.length) return;
+    renderedDark = dark;
+    for (const { node, source } of active) {
+      node.removeAttribute("data-processed");
+      node.textContent = source;
+    }
+    void renderDiagrams(active);
+  };
+  stop = watchTheme(rerender, main.ownerDocument);
+  diagramWatchers.set(root, stop);
+  const currentDark = isDarkTheme(main.ownerDocument);
+  if (currentDark !== renderedDark) {
+    rerender(currentDark);
+  }
 }
 
 function watchWindowErrors(
@@ -83,6 +117,8 @@ function watchWindowErrors(
 }
 
 export async function showView(root: HTMLElement): Promise<void> {
+  diagramWatchers.get(root)?.();
+  diagramWatchers.delete(root);
   const notice = document.createElement("div");
   notice.id = "launch-notice";
   const status = document.createElement("p");
@@ -109,7 +145,7 @@ export async function showView(root: HTMLElement): Promise<void> {
 
   status.replaceWith(main);
   documentShown();
-  await Promise.all([launchReady, renderBlocks(main)]);
+  await Promise.all([launchReady, renderBlocks(main, root)]);
 }
 
 const root = document.getElementById("app");

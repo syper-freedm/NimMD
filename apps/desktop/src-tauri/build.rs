@@ -10,6 +10,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "recover_editor",
             "finish_editor_close",
             "set_document_edited",
+            "confirm_editor_close",
             "open_external",
             "document_shown",
             "get_update_banner",

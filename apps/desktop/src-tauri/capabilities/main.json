@@ -13,6 +13,7 @@
     "allow-recover-editor",
     "allow-finish-editor-close",
     "allow-set-document-edited",
+    "allow-confirm-editor-close",
     "core:event:allow-listen",
     "core:event:allow-unlisten",
     "allow-open-external",

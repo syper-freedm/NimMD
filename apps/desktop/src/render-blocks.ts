@@ -1,4 +1,5 @@
 import { showBlockMessage } from "./document-fragment";
+import { isDarkTheme } from "./theme";
 
 export type Block = { node: HTMLElement; source: string };
 
@@ -123,6 +124,7 @@ export async function renderMath(blocks: Block[]): Promise<void> {
 }
 
 let initializedMermaid: ViewLibraries["mermaid"];
+let initializedMermaidTheme: "default" | "dark" | undefined;
 let diagramQueue = Promise.resolve();
 
 export function renderDiagrams(diagrams: Block[]): Promise<void> {
@@ -156,18 +158,22 @@ async function drawDiagrams(diagrams: Block[]): Promise<void> {
     await loadAsset(script);
     mermaid = libraries.mermaid;
     if (!mermaid) throw new Error("Mermaid недоступен");
-    if (initializedMermaid !== mermaid)
+    const theme = isDarkTheme() ? "dark" : "default";
+    if (
+      initializedMermaid !== mermaid ||
+      initializedMermaidTheme !== theme
+    ) {
       mermaid.initialize({
         securityLevel: "strict",
         startOnLoad: false,
         layout: "dagre",
-        theme: window.matchMedia("(prefers-color-scheme: dark)").matches
-          ? "dark"
-          : "default",
+        theme,
         suppressErrorRendering: true,
         deterministicIds: true,
       });
-    initializedMermaid = mermaid;
+      initializedMermaid = mermaid;
+      initializedMermaidTheme = theme;
+    }
   } catch {
     for (const { node } of diagrams) {
       if (node.isConnected) {

@@ -13,6 +13,11 @@ function fixture() {
   let revision = "a";
   let disk = text;
   let externalVersion = 0;
+  let nextConfirm:
+    "save" | "discard" | "cancel" | (() => "save" | "discard" | "cancel") =
+    "save";
+  const dirtyChanges: boolean[] = [];
+  let focused = 0;
   const calls: string[] = [];
   const file = new EditorFile(
     view,
@@ -22,11 +27,19 @@ function fixture() {
       replace: (doc) => {
         text = doc.source ?? "";
       },
-      dirty: () => {},
+      dirty: (value) => {
+        dirtyChanges.push(value);
+      },
+      focus: () => {
+        focused += 1;
+      },
     },
   );
   mockIPC((command, value) => {
     calls.push(command);
+    if (command === "confirm_editor_close") {
+      return typeof nextConfirm === "function" ? nextConfirm() : nextConfirm;
+    }
     if (command === "read_editor") return { source: disk, revision };
     if (command === "save_editor") {
       const args = value as { source: string; revision: string };
@@ -41,7 +54,15 @@ function fixture() {
     file,
     view,
     calls,
+    dirtyChanges,
+    focused: () => focused,
     disk: () => disk,
+    setConfirm: (
+      choice:
+        "save" | "discard" | "cancel" | (() => "save" | "discard" | "cancel"),
+    ) => {
+      nextConfirm = choice;
+    },
     edit: (next: string) => {
       text = next;
       file.changed();
@@ -53,50 +74,108 @@ function fixture() {
   };
 }
 
-test("не пишет без правок и автоматически сохраняет после 500 мс", async () => {
+function clickButton(view: HTMLElement, label: string): void {
+  const button = [...view.querySelectorAll("button")].find(
+    (item) => item.textContent === label,
+  );
+  expect(button, label).toBeDefined();
+  button?.click();
+}
+
+test("не сохраняет автоматически и пишет только по явному save()", async () => {
   vi.useFakeTimers();
-  const { file, calls, disk, edit } = fixture();
+  const { file, calls, dirtyChanges, disk, edit } = fixture();
   await file.save();
   expect(calls).toEqual([]);
   edit("правка");
-  await vi.advanceTimersByTimeAsync(499);
+  expect(dirtyChanges).toEqual([true]);
+  await vi.advanceTimersByTimeAsync(5000);
   expect(calls).toEqual([]);
-  await vi.advanceTimersByTimeAsync(1);
+  expect(disk()).toBe("исходный");
+  await file.save();
   expect(calls).toEqual(["save_editor"]);
   expect(disk()).toBe("правка");
+  expect(dirtyChanges).toEqual([true, false]);
+});
+
+test("чистый документ закрывается без запроса подтверждения", async () => {
+  const { file, calls } = fixture();
+  const closed = vi.fn();
+  await file.close(closed);
+  expect(closed).toHaveBeenCalledExactlyOnceWith(true);
+  expect(calls).toEqual([]);
+});
+
+test("закрытие изменённого файла вызывает нативный запрос и обрабатывает Сохранить, Закрыть без сохранения и Отменить", async () => {
+  const { file, calls, disk, edit, focused, setConfirm } = fixture();
+  edit("правка");
+  const answer = vi.fn();
+
+  setConfirm("cancel");
+  await file.close(answer);
+  expect(answer).toHaveBeenCalledExactlyOnceWith(false);
+  expect(focused()).toBe(1);
+  expect(calls).toEqual(["confirm_editor_close"]);
+
+  answer.mockClear();
+  calls.length = 0;
+  setConfirm("discard");
+  await file.close(answer);
+  expect(answer).toHaveBeenCalledExactlyOnceWith(true);
+  expect(calls).toEqual(["confirm_editor_close"]);
+  expect(disk()).toBe("исходный");
+});
+
+test("закрытие с ответом save сохраняет изменения и закрывает окно", async () => {
+  const { file, calls, disk, edit, setConfirm } = fixture();
+  edit("новая правка");
+  setConfirm("save");
+  const answer = vi.fn();
+  await file.close(answer);
+  expect(calls).toEqual(["confirm_editor_close", "save_editor"]);
+  expect(disk()).toBe("новая правка");
+  expect(answer).toHaveBeenCalledExactlyOnceWith(true);
 });
 
 test("конфликт при закрытии оставляет правку и позволяет осознанно сохранить её", async () => {
-  const { file, view, disk, edit, external, calls } = fixture();
+  const { file, view, disk, edit, external, calls, setConfirm } = fixture();
   edit("моя правка");
   external("чужая правка");
+  setConfirm("save");
   const closed = vi.fn();
   await file.close(closed);
   expect(closed).not.toHaveBeenCalled();
   expect(disk()).toBe("чужая правка");
   expect(view.textContent).toContain("Файл изменён на диске");
   expect(view.textContent).toContain("Закрыть без сохранения");
-  [...view.querySelectorAll("button")]
-    .find((button) => button.textContent === "Оставить моё")
-    ?.click();
+  clickButton(view, "Оставить моё");
   await vi.waitFor(() => {
     expect(disk()).toBe("моя правка");
   });
-  expect(calls).toEqual(["save_editor", "read_editor", "save_editor"]);
-  await file.close(closed);
-  expect(closed).toHaveBeenCalledOnce();
+  expect(calls).toEqual([
+    "confirm_editor_close",
+    "save_editor",
+    "read_editor",
+    "save_editor",
+  ]);
+  expect(closed).toHaveBeenCalledExactlyOnceWith(true);
 });
 
-test("закрытие после записи в полёте сохраняет более свежую правку и блокирует ввод", async () => {
+test("закрытие после записи в полёте запрашивает подтверждение на свежую правку и блокирует ввод", async () => {
   const view = document.createElement("div");
   let draft = editorText("исходный");
   let locked = false;
   const calls: unknown[] = [];
+  let confirms = 0;
   let completeFirst!: (reply: { status: "saved"; revision: string }) => void;
   const first = new Promise((resolve) => {
     completeFirst = resolve;
   });
   mockIPC((command, value) => {
+    if (command === "confirm_editor_close") {
+      confirms += 1;
+      return "save";
+    }
     expect(command).toBe("save_editor");
     calls.push(value);
     return calls.length === 1 ? first : { status: "saved", revision: "c" };
@@ -129,6 +208,8 @@ test("закрытие после записи в полёте сохраняе�
   const closing = file.close(closed);
   completeFirst({ status: "saved", revision: "b" });
   await Promise.all([writing, closing]);
+  expect(confirms).toBe(1);
+  expect(closed).toHaveBeenCalledOnce();
   expect(calls).toEqual([
     {
       source: "первая правка",
@@ -141,7 +222,6 @@ test("закрытие после записи в полёте сохраняе�
       format: { bom: true, crlf: true },
     },
   ]);
-  expect(closed).toHaveBeenCalledOnce();
 });
 
 test("перечитывает чистый документ и сохраняет локальный текст при следующем внешнем изменении", async () => {
@@ -163,6 +243,7 @@ test("перечитывает чистый документ и сохраняе
 test("после ошибки записи сохраняет резервную копию и отменяет закрытие", async () => {
   const { file, view, edit } = fixture();
   mockIPC((command, args) => {
+    if (command === "confirm_editor_close") return "save";
     if (command === "save_editor")
       return { status: "failed", message: "нет места", recovery: null };
     if (command === "recover_editor") {
@@ -175,18 +256,11 @@ test("после ошибки записи сохраняет резервную
   const answer = vi.fn();
   await file.close(answer);
   expect(view.textContent).toContain("нет места");
-  const click = (name: string) => {
-    const button = [...view.querySelectorAll("button")].find(
-      (item) => item.textContent === name,
-    );
-    expect(button).toBeDefined();
-    button?.click();
-  };
-  click("Сохранить копию");
+  clickButton(view, "Сохранить копию");
   await vi.waitFor(() => {
     expect(view.textContent).toContain("/tmp/копия.md");
   });
-  click("Отмена");
+  clickButton(view, "Отменить");
   await vi.waitFor(() => {
     expect(answer).toHaveBeenCalledExactlyOnceWith(false);
   });

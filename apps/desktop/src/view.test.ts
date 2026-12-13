@@ -10,6 +10,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  delete document.documentElement.dataset.theme;
   root.replaceChildren();
   root.remove();
   for (const asset of document.head.querySelectorAll(
@@ -461,4 +462,66 @@ test("если документ не показан, показ не сообщ�
   });
   await showView(root);
   expect(calls).not.toContain("document_shown");
+});
+
+test("Mermaid в просмотре берёт тёмную тему, перерисовывается при смене и учитывает data-theme", async () => {
+  let dark = true;
+  const listeners = new Set<() => void>();
+  vi.stubGlobal("matchMedia", (query: string) => {
+    if (query !== "(prefers-color-scheme: dark)") {
+      return {
+        matches: false,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      };
+    }
+    return {
+      get matches() {
+        return dark;
+      },
+      addEventListener: (_type: string, listener: () => void) => {
+        listeners.add(listener);
+      },
+      removeEventListener: (_type: string, listener: () => void) => {
+        listeners.delete(listener);
+      },
+    };
+  });
+  const initialize = vi.fn();
+  const run = vi.fn(({ nodes }: { nodes: HTMLElement[] }) => {
+    for (const node of nodes) {
+      node.setAttribute("data-processed", "true");
+      node.replaceChildren(
+        document.createElementNS("http://www.w3.org/2000/svg", "svg"),
+      );
+    }
+    return Promise.resolve();
+  });
+  vi.stubGlobal("mermaid", { initialize, run });
+  mockView('<pre class="mermaid">graph TD\nA--&gt;B</pre>');
+
+  const ready = showView(root);
+  await loadAsset("/vendor/mermaid.min.js");
+  await ready;
+  expect(initialize).toHaveBeenLastCalledWith(
+    expect.objectContaining({ securityLevel: "strict", theme: "dark" }),
+  );
+  expect(listeners.size).toBe(1);
+
+  dark = false;
+  for (const listener of listeners) listener();
+  await vi.waitFor(() => {
+    expect(initialize).toHaveBeenLastCalledWith(
+      expect.objectContaining({ securityLevel: "strict", theme: "default" }),
+    );
+  });
+  expect(root.querySelector("pre.mermaid > svg")).not.toBeNull();
+
+  dark = true;
+  document.documentElement.dataset.theme = "light";
+  await showView(root);
+  expect(listeners.size).toBe(0);
+  expect(initialize).toHaveBeenLastCalledWith(
+    expect.objectContaining({ securityLevel: "strict", theme: "default" }),
+  );
 });

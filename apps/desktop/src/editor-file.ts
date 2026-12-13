@@ -28,6 +28,7 @@ interface EditorBuffer {
   replace(document: EditorDocument): void;
   dirty(dirty: boolean): void;
   lock?(locked: boolean): void;
+  focus?(): void;
 }
 
 type Problem =
@@ -46,6 +47,7 @@ function sameDraft(left: Text | null, right: Text | null): boolean {
 }
 
 type CloseAnswer = (confirmed: boolean) => void | Promise<void>;
+type CloseChoice = "save" | "discard" | "cancel";
 
 function messageFrom(error: unknown): string {
   return typeof error === "string"
@@ -59,7 +61,6 @@ export class EditorFile {
   private saved: Text | null;
   private revision: string | null;
   private format: FileFormat | undefined;
-  private timer: number | undefined;
   private queue = Promise.resolve();
   private problem: Problem | undefined;
   private noticeText: string | undefined;
@@ -82,24 +83,14 @@ export class EditorFile {
 
   changed(): void {
     this.updateDirty();
-    this.clearTimer();
-    if (this.closing && !this.dirty) {
-      void this.enqueue(() => this.finishIfSaved());
-    } else if (this.dirty && !this.problem && !this.closed) {
-      this.timer = window.setTimeout(() => {
-        this.timer = undefined;
-        void this.enqueue(async () => {
-          if (this.timer === undefined) await this.write();
-        });
-      }, 500);
-    }
   }
 
   save(): Promise<void> {
-    this.clearTimer();
     return this.enqueue(async () => {
       await this.write(true);
-      await this.finishIfSaved();
+      if (this.closing && !this.dirty) {
+        await this.finish(true);
+      }
     });
   }
 
@@ -113,7 +104,7 @@ export class EditorFile {
       if (next.revision !== null && next.revision === this.revision) {
         if (this.problem?.kind === "failed" && this.problem.reading) {
           this.problem = undefined;
-          this.changed();
+          this.updateDirty();
           this.renderNotice();
         }
         return;
@@ -127,12 +118,53 @@ export class EditorFile {
   }
 
   close(answer: CloseAnswer): Promise<void> {
-    this.clearTimer();
+    if (this.closing) {
+      if (this.problem) this.scrollNoticeIntoView();
+      return this.queue;
+    }
     return this.enqueue(async () => {
-      this.closing ??= answer;
-      await this.finishIfSaved();
-      this.renderNotice();
+      if (this.closing) return;
+      this.closing = answer;
+      if (!this.dirty) {
+        await this.finish(true);
+        return;
+      }
+      if (this.problem) {
+        this.renderNotice();
+        this.scrollNoticeIntoView();
+        return;
+      }
+      await this.promptNativeClose();
     });
+  }
+
+  private scrollNoticeIntoView(): void {
+    const notice: {
+      scrollIntoView?: (options?: ScrollIntoViewOptions) => void;
+    } = this.notice;
+    notice.scrollIntoView?.({ block: "nearest" });
+  }
+
+  private async promptNativeClose(): Promise<void> {
+    try {
+      const choice = await invoke<CloseChoice>("confirm_editor_close");
+      switch (choice) {
+        case "save":
+          await this.saveAndClose();
+          break;
+        case "discard":
+          this.buffer.lock?.(true);
+          await this.finish(true);
+          if (!this.closed) this.buffer.lock?.(false);
+          break;
+        case "cancel":
+          await this.finish(false);
+          break;
+      }
+    } catch {
+      this.renderNotice();
+      this.scrollNoticeIntoView();
+    }
   }
 
   private enqueue(action: () => Promise<void>): Promise<void> {
@@ -146,11 +178,6 @@ export class EditorFile {
     return this.queue;
   }
 
-  private clearTimer(): void {
-    if (this.timer !== undefined) window.clearTimeout(this.timer);
-    this.timer = undefined;
-  }
-
   private updateDirty(): void {
     const dirty = !sameDraft(this.buffer.read(), this.saved);
     if (dirty !== this.dirty) {
@@ -160,7 +187,6 @@ export class EditorFile {
   }
 
   private setProblem(problem: Problem): void {
-    this.clearTimer();
     this.problem = problem;
     this.renderNotice();
   }
@@ -258,13 +284,18 @@ export class EditorFile {
       // После явного выбора сверяем запись с диском, даже если пользователь отменил свои правки.
       this.saved = editorText(next.source);
       this.updateDirty();
-      await this.write();
+      await this.write(true);
+      if (this.closing && !this.dirty) {
+        await this.finish(true);
+      }
     } else {
       // Перечитать подтверждено для текста на момент нажатия кнопки.
       if (!sameDraft(before, this.buffer.read())) return;
       this.replace(next);
+      if (this.closing) {
+        await this.finish(false);
+      }
     }
-    await this.finishIfSaved();
     this.renderNotice();
   }
 
@@ -282,12 +313,20 @@ export class EditorFile {
     this.renderNotice();
   }
 
-  private async finishIfSaved(): Promise<void> {
+  private async saveAndClose(): Promise<void> {
     if (!this.closing) return;
     this.buffer.lock?.(true);
     try {
-      while (this.dirty && !this.problem) await this.write();
-      if (!this.dirty) await this.finish(true);
+      if (this.problem?.kind === "failed") {
+        this.problem = undefined;
+      }
+      while (this.dirty && !this.problem) await this.write(true);
+      if (!this.dirty) {
+        await this.finish(true);
+      } else {
+        this.renderNotice();
+        this.scrollNoticeIntoView();
+      }
     } finally {
       if (!this.closed) this.buffer.lock?.(false);
     }
@@ -296,12 +335,15 @@ export class EditorFile {
   private async finish(confirmed: boolean): Promise<void> {
     const answer = this.closing;
     if (!answer) return;
+    if (!confirmed) this.closing = undefined;
     try {
       await answer(confirmed);
       this.closed = confirmed;
       this.closing = undefined;
       this.renderNotice();
+      if (!confirmed) this.buffer.focus?.();
     } catch (error) {
+      this.closing = undefined;
       this.noticeText = `Не удалось завершить закрытие окна. ${messageFrom(error)}`;
       this.renderNotice();
     }
@@ -343,13 +385,16 @@ export class EditorFile {
       button("Сохранить копию", () => this.recover());
     if (this.noticeText) line("status", this.noticeText);
     if (this.closing && this.dirty) {
-      line("alert", "Закрыть окно без сохранения правок?");
+      line("alert", "Сохранить изменения перед закрытием?");
+      if (!this.problem || this.problem.kind === "failed") {
+        button("Сохранить", () => this.saveAndClose());
+      }
       button("Закрыть без сохранения", async () => {
         this.buffer.lock?.(true);
         await this.finish(true);
         if (!this.closed) this.buffer.lock?.(false);
       });
-      button("Отмена", () => this.finish(false));
+      button("Отменить", () => this.finish(false));
     }
   }
 }

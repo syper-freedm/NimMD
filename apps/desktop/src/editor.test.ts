@@ -1,5 +1,5 @@
 import { ensureSyntaxTree } from "@codemirror/language";
-import { runScopeHandlers, type EditorView } from "@codemirror/view";
+import { EditorView, runScopeHandlers } from "@codemirror/view";
 import { clearMocks, mockConvertFileSrc, mockIPC } from "@tauri-apps/api/mocks";
 import { afterEach, expect, test, vi } from "vitest";
 import { mountEditor } from "./editor";
@@ -16,8 +16,10 @@ let view: EditorView | undefined;
 afterEach(() => {
   view?.destroy();
   view = undefined;
+  delete document.documentElement.dataset.theme;
   document.body.replaceChildren();
   clearMocks();
+  vi.unstubAllGlobals();
 });
 
 function open(source: string, windowLabel?: string): EditorView {
@@ -329,4 +331,55 @@ test("открывает внешние ссылки через IPC и оста�
     { url: "mailto:mail@example.com" },
   ]);
   expect(editor.state.doc.toString()).toBe(source);
+});
+
+test("синхронизирует тёмную тему редактора, стили курсора и отписывается при destroy", () => {
+  let dark = true;
+  const listeners = new Set<() => void>();
+  vi.stubGlobal("matchMedia", (query: string) => {
+    if (query !== "(prefers-color-scheme: dark)") {
+      return {
+        matches: false,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      };
+    }
+    return {
+      get matches() {
+        return dark;
+      },
+      addEventListener: (_type: string, listener: () => void) => {
+        listeners.add(listener);
+      },
+      removeEventListener: (_type: string, listener: () => void) => {
+        listeners.delete(listener);
+      },
+    };
+  });
+
+  const editor = open("Строка текста");
+  expect(editor.state.facet(EditorView.darkTheme)).toBe(true);
+  const styles = [...document.head.querySelectorAll("style")]
+    .map((style) => style.textContent)
+    .join("\n");
+  expect(styles).toMatch(/caret-color:\s*var\(--fg\)/);
+  expect(styles).toMatch(/border-left-color:\s*var\(--fg\)/);
+  expect(listeners.size).toBe(1);
+
+  dark = false;
+  for (const listener of listeners) listener();
+  expect(editor.state.facet(EditorView.darkTheme)).toBe(false);
+
+  dark = true;
+  for (const listener of listeners) listener();
+  expect(editor.state.facet(EditorView.darkTheme)).toBe(true);
+
+  editor.destroy();
+  view = undefined;
+  expect(listeners.size).toBe(0);
+
+  dark = false;
+  document.documentElement.dataset.theme = "dark";
+  const forced = open("Принудительно тёмная");
+  expect(forced.state.facet(EditorView.darkTheme)).toBe(true);
 });

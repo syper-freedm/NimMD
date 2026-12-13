@@ -16,14 +16,11 @@ NimMD — быстрый лёгкий просмотрщик и редактор
 - план ядра: `docs/superpowers/plans/2026-10-19-nimmd-core.md` (Task 0…N, «Global Constraints»);
 - ADR: `docs/adr/`.
 
-Артефакты задач конвейера `autonomous-feature-delivery` лежат в `tasks/<тип>-<N>-<slug>/`;
-стек и команды по областям — в `.claude/stack.json`.
-
 ## Команды
 
 ```sh
 just test          # cargo test --workspace + node --test scripts/*.test.mjs
-just lint          # всё: fmt-check clippy doc semgrep deny vendor npm-licenses unused-deps secrets workflows
+just lint          # всё: fmt-check clippy doc semgrep deny vendor npm-licenses unused-deps secrets workflows frontend-lint agnix
 just clippy        # cargo clippy --workspace --all-targets -- -D warnings
 just snap          # принять снапшоты insta (cargo install cargo-insta); insta подключат к ядру в Task 3 плана
 just vendor        # собрать KaTeX и Mermaid в packages/vendor/dist (нужен npm-реестр)
@@ -32,7 +29,7 @@ cargo fmt --all
 ```
 
 `just lint` требует установленных `semgrep`, `cargo-deny`, `cargo-machete`, `gitleaks`,
-`actionlint`, `zizmor`, `pnpm` и сети (`vendor` ставит пакеты из npm, `deny` качает базу RustSec).
+`actionlint`, `zizmor`, `pnpm`, `agnix` и сети (`vendor` ставит пакеты из npm, `deny` качает базу RustSec).
 В CI проверка приложения, тесты, бенчмарк и линтеры запускаются на macOS.
 
 ### Тестирование в виртуальной машине
@@ -68,7 +65,7 @@ cargo fmt --all
 - Ключ `markdown:` во frontmatter побеждает эвристику детектора диалекта.
 - HTML-фрагмент не зависит от `Profile`: от профиля зависят только подключаемые скрипты и
   поле `Rendered.profile`, поэтому ошибка детектора не портит отображение.
-- Порог: рендер файла 1 МБ ≤ 100 мс на Apple Silicon: `just bench-check` (тест `tests/perf.rs`,
+- Порог: рендер файла 1 МБ ≤ 100 мс на Apple Silicon: `just bench-check` (тест `crates/nimmd-core/tests/perf.rs`,
   в CI на macOS с `NIMMD_BENCH_FACTOR=3`), замеры — `just bench` (criterion).
 
 ## Соглашения

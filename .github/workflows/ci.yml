@@ -70,4 +70,6 @@ jobs:
           npm install -g pnpm@12.21.0
           pipx environment --value PIPX_BIN_DIR >> "$GITHUB_PATH"
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+      - name: Установить agnix
+        run: cargo install --locked agnix-cli --version 0.66.1
       - run: just lint

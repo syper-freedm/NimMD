@@ -117,12 +117,15 @@ class FormulaWidget extends WidgetType {
 }
 
 class DiagramWidget extends WidgetType {
-  constructor(readonly source: string) {
+  constructor(
+    readonly source: string,
+    readonly dark: boolean,
+  ) {
     super();
   }
 
   eq(other: DiagramWidget): boolean {
-    return this.source === other.source;
+    return this.source === other.source && this.dark === other.dark;
   }
 
   toDOM(view: EditorView): HTMLElement {
@@ -300,7 +303,10 @@ function collectBlocks(
               Decoration.widget({
                 block: true,
                 side: 1,
-                widget: new DiagramWidget(source),
+                widget: new DiagramWidget(
+                  source,
+                  state.facet(EditorView.darkTheme),
+                ),
               }).range(last.to),
             );
           }
@@ -358,7 +364,9 @@ export function blockPreview(
       if (
         !enabled(transaction.startState) ||
         transaction.docChanged ||
-        syntaxTree(transaction.startState) !== syntaxTree(transaction.state)
+        syntaxTree(transaction.startState) !== syntaxTree(transaction.state) ||
+        transaction.startState.facet(EditorView.darkTheme) !==
+          transaction.state.facet(EditorView.darkTheme)
       ) {
         return build(transaction.state);
       }

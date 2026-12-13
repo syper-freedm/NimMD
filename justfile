@@ -58,7 +58,7 @@ snap:
     cargo insta test --accept -p nimmd-core
 
 # Все проверки кода: стиль, линтеры, инварианты проекта, зависимости, секреты, CI
-lint: desktop-deps fmt-check clippy doc semgrep deny vendor npm-licenses unused-deps secrets workflows frontend-lint
+lint: desktop-deps fmt-check clippy doc semgrep deny vendor npm-licenses unused-deps secrets workflows frontend-lint agnix
 
 fmt-check:
     cargo fmt --all -- --check
@@ -100,6 +100,10 @@ secrets:
 workflows:
     actionlint
     zizmor --offline .github/workflows
+
+# Инструкции и конфигурации агентов (AGENTS.md, .agnix.toml)
+agnix:
+    agnix .
 
 # Встроенный дамп синтаксисов ядра: стандартный набор syntect и crates/nimmd-core/assets/syntaxes/
 syntaxes:

@@ -190,11 +190,15 @@ test("имя файла остаётся текстом, даже если со�
   expect(root.querySelector("img")).toBeNull();
 });
 
-test("пустой запуск сообщает, что файл не выбран", async () => {
+test("пустой запуск показывает подсказки, как открыть файл", async () => {
   mockIPC(() => ({ mode: "edit", path: null, errors: [] }));
   const root = document.createElement("main");
   await showLaunch(root);
-  expect(root.textContent).toContain("Файл не выбран");
+  expect(root.querySelector(".launch-summary.empty-state")).not.toBeNull();
+  expect(root.querySelector("h1")?.textContent).toBe("Файл не открыт");
+  expect(root.querySelector(".document-path")).toBeNull();
+  expect(root.querySelectorAll(".empty-state-hints li")).toHaveLength(4);
+  expect(root.textContent).toContain("open -a NimMD файл.md");
 });
 
 test("ошибка IPC видна пользователю", async () => {
@@ -234,12 +238,11 @@ test("загруженное окно показывает новую ошибк
       ),
     ).toEqual(errors);
   });
-  expect(root.querySelector(".document-path")?.textContent).toBe(
-    "Файл не выбран",
-  );
+  expect(root.querySelector("h1")?.textContent).toBe("Файл не открыт");
+  expect(root.querySelector(".empty-state-hints")).not.toBeNull();
 });
 
-test("дожидается сохранения правок перед ответом на запрос закрытия", async () => {
+test("при закрытии изменённого файла запрашивает подтверждение и сохраняет по ответу «save»", async () => {
   mockWindows("nimmd-window-1");
   const frames: FrameRequestCallback[] = [];
   vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) =>
@@ -248,6 +251,10 @@ test("дожидается сохранения правок перед отве
   let finishWrite!: (reply: { status: "saved"; revision: string }) => void;
   const write = new Promise((resolve) => {
     finishWrite = resolve;
+  });
+  let finishConfirm!: (choice: "save" | "discard" | "cancel") => void;
+  const confirm = new Promise<"save" | "discard" | "cancel">((resolve) => {
+    finishConfirm = resolve;
   });
   const calls: [string, unknown][] = [];
   mockIPC(
@@ -264,6 +271,7 @@ test("дожидается сохранения правок перед отве
           watchWarning: null,
         };
       }
+      if (command === "confirm_editor_close") return confirm;
       if (command === "save_editor") return write;
       if (command === "set_document_edited") return null;
       if (command === "finish_editor_close") return null;
@@ -289,6 +297,14 @@ test("дожидается сохранения правок перед отве
   expect(paste.defaultPrevented).toBe(true);
   await emit("nimmd-editor-close", null);
   await vi.waitFor(() => {
+    expect(calls).toContainEqual(["confirm_editor_close", {}]);
+  });
+  expect(calls.some(([command]) => command === "save_editor")).toBe(false);
+  expect(calls.some(([command]) => command === "finish_editor_close")).toBe(
+    false,
+  );
+  finishConfirm("save");
+  await vi.waitFor(() => {
     expect(calls).toContainEqual([
       "save_editor",
       { source: "правка исходный", revision: "a" },
@@ -302,6 +318,126 @@ test("дожидается сохранения правок перед отве
   await vi.waitFor(() => {
     expect(calls).toContainEqual(["finish_editor_close", { confirmed: true }]);
   });
+});
+
+test("сохраняет по Cmd+S и обновляет индикатор изменения документа", async () => {
+  mockWindows("nimmd-window-1");
+  const frames: FrameRequestCallback[] = [];
+  vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) =>
+    frames.push(callback),
+  );
+  const calls: [string, unknown][] = [];
+  mockIPC(
+    (command, args) => {
+      calls.push([command, args]);
+      if (command === "get_launch")
+        return { mode: "edit", path: "note.md", errors: [] };
+      if (command === "get_editor") {
+        return {
+          body: '<main class="nimmd"><p>Первый кадр</p></main>',
+          windowLabel: "nimmd-window-1",
+          source: "исходный",
+          revision: "a",
+          watchWarning: null,
+        };
+      }
+      if (command === "save_editor")
+        return { status: "saved", revision: "b", inPlace: false };
+      if (command === "set_document_edited") return null;
+      throw new Error(command);
+    },
+    { shouldMockEvents: true },
+  );
+  const root = document.createElement("div");
+  const ready = showLaunch(root);
+  await vi.waitFor(() => {
+    expect(frames).toHaveLength(1);
+  });
+  frames.shift()?.(0);
+  frames.shift()?.(16);
+  await ready;
+
+  const element = root.querySelector<HTMLElement>(".cm-editor");
+  const editor = element && EditorView.findFromDOM(element);
+  if (!editor) throw new Error("Редактор не открылся");
+  editor.dispatch({ changes: { from: 0, insert: "правка " } });
+  await vi.waitFor(() => {
+    expect(calls).toContainEqual(["set_document_edited", { edited: true }]);
+  });
+
+  const cmdS = new KeyboardEvent("keydown", {
+    key: "ы",
+    code: "KeyS",
+    metaKey: true,
+    bubbles: true,
+    cancelable: true,
+  });
+  root.dispatchEvent(cmdS);
+  expect(cmdS.defaultPrevented).toBe(true);
+  await vi.waitFor(() => {
+    expect(calls).toContainEqual([
+      "save_editor",
+      { source: "правка исходный", revision: "a" },
+    ]);
+    expect(calls).toContainEqual(["set_document_edited", { edited: false }]);
+  });
+});
+
+test("нативный запрос закрытия позволяет отменить закрытие или закрыть без сохранения", async () => {
+  mockWindows("nimmd-window-1");
+  const frames: FrameRequestCallback[] = [];
+  vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) =>
+    frames.push(callback),
+  );
+  let nextChoice: "cancel" | "discard" = "cancel";
+  const calls: [string, unknown][] = [];
+  mockIPC(
+    (command, args) => {
+      calls.push([command, args]);
+      if (command === "get_launch")
+        return { mode: "edit", path: "note.md", errors: [] };
+      if (command === "get_editor") {
+        return {
+          body: '<main class="nimmd"><p>Первый кадр</p></main>',
+          windowLabel: "nimmd-window-1",
+          source: "исходный",
+          revision: "a",
+          watchWarning: null,
+        };
+      }
+      if (command === "confirm_editor_close") return nextChoice;
+      if (command === "set_document_edited") return null;
+      if (command === "finish_editor_close") return null;
+      throw new Error(command);
+    },
+    { shouldMockEvents: true },
+  );
+  const root = document.createElement("div");
+  const ready = showLaunch(root);
+  await vi.waitFor(() => {
+    expect(frames).toHaveLength(1);
+  });
+  frames.shift()?.(0);
+  frames.shift()?.(16);
+  await ready;
+
+  const element = root.querySelector<HTMLElement>(".cm-editor");
+  const editor = element && EditorView.findFromDOM(element);
+  if (!editor) throw new Error("Редактор не открылся");
+  editor.dispatch({ changes: { from: 0, insert: "правка " } });
+
+  nextChoice = "cancel";
+  await emit("nimmd-editor-close", null);
+  await vi.waitFor(() => {
+    expect(calls).toContainEqual(["finish_editor_close", { confirmed: false }]);
+  });
+
+  nextChoice = "discard";
+  await emit("nimmd-editor-close", null);
+  await vi.waitFor(() => {
+    expect(calls).toContainEqual(["finish_editor_close", { confirmed: true }]);
+  });
+  expect(calls.some(([command]) => command === "save_editor")).toBe(false);
 });
 
 test("обновляет индикатор окна в порядке быстрых правок", async () => {

@@ -26,6 +26,12 @@ pub(super) struct WindowLaunch {
     file: Option<DocumentFile>,
 }
 
+impl WindowLaunch {
+    pub(super) fn window_title(&self) -> String {
+        self.launch.window_title()
+    }
+}
+
 #[derive(Default)]
 pub(super) struct Registry {
     next_label: u64,

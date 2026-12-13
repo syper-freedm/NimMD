@@ -32,7 +32,10 @@ function readOnlyFrame(
   return main;
 }
 
-async function openEditor(content: HTMLElement): Promise<void> {
+async function openEditor(
+  root: HTMLElement,
+  content: HTMLElement,
+): Promise<void> {
   const status = document.createElement("p");
   status.setAttribute("role", "status");
   status.textContent = "Загрузка документа…";
@@ -143,6 +146,24 @@ async function openEditor(content: HTMLElement): Promise<void> {
       lock: (locked) => {
         if (view) setEditorLocked(view, locked);
       },
+      focus: () => {
+        view?.focus();
+      },
+    });
+    root.addEventListener("keydown", (event) => {
+      if (
+        !event.defaultPrevented &&
+        event.metaKey &&
+        !event.ctrlKey &&
+        !event.altKey &&
+        !event.shiftKey &&
+        (event.key.toLowerCase() === "s" || event.code === "KeyS") &&
+        view &&
+        file
+      ) {
+        event.preventDefault();
+        void file.save();
+      }
     });
     if (hasPendingChange()) await file.refresh();
   } catch (error) {
@@ -153,6 +174,50 @@ async function openEditor(content: HTMLElement): Promise<void> {
         : "Не удалось открыть редактор. Закройте окно и откройте файл снова.";
     content.append(status);
   }
+}
+
+function renderEmptySummary(
+  summary: HTMLElement,
+  errorList: HTMLUListElement | null,
+): void {
+  const doc = summary.ownerDocument;
+  summary.className = "launch-summary empty-state";
+
+  const heading = doc.createElement("h1");
+  heading.textContent = "Файл не открыт";
+
+  const lead = doc.createElement("p");
+  lead.className = "empty-state-lead";
+  lead.textContent =
+    "NimMD открывает каждый файл в отдельном окне. Чтобы начать работу, выберите удобный способ:";
+
+  const hints = doc.createElement("ul");
+  hints.className = "empty-state-hints";
+  const plainHints = [
+    "Перетащите файл в это окно или на иконку NimMD в Dock.",
+    "В Finder откройте файл через «Открыть в программе → NimMD» или двойным щелчком, если NimMD выбран приложением по умолчанию.",
+    "Для быстрого просмотра в Finder выделите файл и нажмите пробел — в окне Quick Look доступна кнопка «Открыть в NimMD».",
+  ];
+  for (const text of plainHints) {
+    const item = doc.createElement("li");
+    item.textContent = text;
+    hints.append(item);
+  }
+  const cliItem = doc.createElement("li");
+  const cliCode = doc.createElement("code");
+  cliCode.textContent = "open -a NimMD файл.md";
+  cliItem.append("Из терминала: ", cliCode, ".");
+  hints.append(cliItem);
+
+  const note = doc.createElement("p");
+  note.className = "empty-state-note";
+  note.textContent =
+    "Для редактирования подходят файлы Markdown (.md, .markdown, .mdown, .mkd); сохранение — по ⌘S.";
+
+  const nodes: HTMLElement[] = [heading];
+  if (errorList !== null) nodes.push(errorList);
+  nodes.push(lead, hints, note);
+  summary.replaceChildren(...nodes);
 }
 
 export async function showLaunch(root: HTMLElement): Promise<void> {
@@ -167,29 +232,40 @@ export async function showLaunch(root: HTMLElement): Promise<void> {
       const launch = await invoke<Launch>("get_launch");
       if (request !== generation) return;
 
-      const heading = document.createElement("h1");
-      heading.textContent =
-        launch.mode === "view" ? "Просмотр" : "Редактирование";
-      const path = document.createElement("p");
-      path.className = "document-path";
-      path.textContent = launch.path ?? "Файл не выбран";
-      root.dataset.mode = launch.mode;
-      root.removeAttribute("role");
-      if (!summary.parentNode) root.replaceChildren(summary, content);
-      summary.replaceChildren(heading, path);
+      let errorList: HTMLUListElement | null = null;
       if (launch.errors.length > 0) {
-        const list = document.createElement("ul");
-        list.setAttribute("role", "alert");
+        errorList = document.createElement("ul");
+        errorList.setAttribute("role", "alert");
         for (const error of launch.errors) {
           const item = document.createElement("li");
           item.textContent = error;
-          list.append(item);
+          errorList.append(item);
         }
-        summary.append(list);
       }
+
+      root.dataset.mode = launch.mode;
+      root.removeAttribute("role");
+      if (!summary.parentNode) root.replaceChildren(summary, content);
+
+      if (launch.path === null) {
+        renderEmptySummary(summary, errorList);
+      } else {
+        summary.className = "launch-summary";
+        const heading = document.createElement("h1");
+        heading.textContent =
+          launch.mode === "view" ? "Просмотр" : "Редактирование";
+        const path = document.createElement("p");
+        path.className = "document-path";
+        path.textContent = launch.path;
+        summary.replaceChildren(heading, path);
+        if (errorList !== null) {
+          summary.append(errorList);
+        }
+      }
+
       if (launch.mode === "edit" && launch.path !== null && !opening) {
         opening = true;
-        await openEditor(content);
+        await openEditor(root, content);
       }
     } catch {
       if (request !== generation) return;

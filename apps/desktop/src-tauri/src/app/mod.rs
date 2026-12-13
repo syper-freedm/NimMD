@@ -304,6 +304,8 @@ fn build_app(#[cfg(target_os = "macos")] restart: Arc<AtomicBool>) -> tauri::Res
             #[cfg(target_os = "macos")]
             document_window::set_document_edited,
             #[cfg(target_os = "macos")]
+            document_window::confirm_editor_close,
+            #[cfg(target_os = "macos")]
             update::document_shown,
             #[cfg(target_os = "macos")]
             update::get_update_banner,

@@ -30,8 +30,19 @@ serde_json.workspace = true
 libc = "0.2"
 notify = "=8.2.0"
 time = "=0.3.55"
+block2 = "=0.6.2"
 objc2 = "=0.6.5"
-objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["std", "NSWindow"] }
+objc2-app-kit = { version = "=0.3.2", default-features = false, features = [
+    "std",
+    "block2",
+    "NSAlert",
+    "NSApplication",
+    "NSButton",
+    "NSControl",
+    "NSResponder",
+    "NSView",
+    "NSWindow",
+] }
 objc2-foundation = { version = "=0.3.2", default-features = false, features = ["std", "NSString", "NSURL"] }
 tempfile = "3"
 tauri-plugin-updater = "=2.14.1"

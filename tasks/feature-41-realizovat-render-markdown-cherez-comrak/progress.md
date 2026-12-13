@@ -696,3 +696,4 @@
 ````
 
 <!-- afd-state-snapshot:end -->
+</script>

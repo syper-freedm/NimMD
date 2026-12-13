@@ -19,8 +19,10 @@ import { codePreview } from "./code-preview";
 import { editorText, normalizeCrlf } from "./editor-file";
 import { editorLinks, inlineDecorations } from "./inline-preview";
 import { markdownLanguage } from "./markdown";
+import { isDarkTheme, watchTheme } from "./theme";
 
 const editability = new Compartment();
+const darkTheme = new Compartment();
 
 export function setEditorLocked(view: EditorView, locked: boolean): void {
   if (view.state.readOnly === locked) return;
@@ -72,9 +74,37 @@ const livePreview = ViewPlugin.fromClass(
   { decorations: (plugin) => plugin.decorations },
 );
 
+const syncDarkTheme = ViewPlugin.fromClass(
+  class {
+    private readonly stop: () => void;
+
+    constructor(view: EditorView) {
+      this.stop = watchTheme((dark) => {
+        view.dispatch({
+          effects: darkTheme.reconfigure(EditorView.darkTheme.of(dark)),
+        });
+      }, view.dom.ownerDocument);
+    }
+
+    destroy(): void {
+      this.stop();
+    }
+  },
+);
+
 const editorTheme = EditorView.theme({
   "&": { minHeight: "12rem" },
-  ".cm-content": { fontFamily: "inherit", padding: "1rem 0" },
+  "&.cm-focused": { outline: "none" },
+  ".cm-content": {
+    fontFamily: "inherit",
+    padding: "1rem 0",
+    caretColor: "var(--fg)",
+  },
+  ".cm-cursor, .cm-dropCursor": { borderLeftColor: "var(--fg)" },
+  ".cm-selectionBackground": { backgroundColor: "var(--selection-bg)" },
+  "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground": {
+    backgroundColor: "var(--selection-bg-focused)",
+  },
   ".cm-line": { padding: "0" },
 });
 
@@ -98,6 +128,8 @@ export function mountEditor(
       doc,
       extensions: [
         editability.of([]),
+        darkTheme.of(EditorView.darkTheme.of(isDarkTheme(parent.ownerDocument))),
+        syncDarkTheme,
         EditorState.lineSeparator.of("\n"),
         EditorView.updateListener.of((update) => {
           if (update.docChanged) onChange?.();

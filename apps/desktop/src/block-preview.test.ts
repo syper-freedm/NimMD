@@ -13,6 +13,7 @@ function open(source: string, windowLabel?: string): EditorView {
 afterEach(() => {
   editor?.destroy();
   editor = undefined;
+  delete document.documentElement.dataset.theme;
   document.body.replaceChildren();
   document.head.querySelector('[src="/vendor/mermaid.min.js"]')?.remove();
   clearMocks();
@@ -122,5 +123,65 @@ test("оставляет доступ к исходнику таблицы, ко
   expect(expanded?.textContent).toBe("Показать исходник большой таблицы");
   expanded?.click();
   expect(view.contentDOM.textContent).toContain("| h0 | h1 | h2 |");
+  expect(view.state.doc.toString()).toBe(source);
+});
+
+test("диаграмма Mermaid в редакторе учитывает тёмную тему и перерисовывается при её смене", async () => {
+  let dark = true;
+  const listeners = new Set<() => void>();
+  vi.stubGlobal("matchMedia", (query: string) => {
+    if (query !== "(prefers-color-scheme: dark)") {
+      return {
+        matches: false,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      };
+    }
+    return {
+      get matches() {
+        return dark;
+      },
+      addEventListener: (_type: string, listener: () => void) => {
+        listeners.add(listener);
+      },
+      removeEventListener: (_type: string, listener: () => void) => {
+        listeners.delete(listener);
+      },
+    };
+  });
+  const initialize = vi.fn();
+  const run = vi.fn(({ nodes }: { nodes: HTMLElement[] }) => {
+    for (const node of nodes) {
+      node.replaceChildren(
+        document.createElementNS("http://www.w3.org/2000/svg", "svg"),
+      );
+    }
+    return Promise.resolve();
+  });
+  vi.stubGlobal("mermaid", { initialize, run });
+
+  const source = "Первая\n\n```mermaid\ngraph TD\nA --> B\n```";
+  const view = open(source);
+  const script = await vi.waitFor(() => {
+    const asset = document.head.querySelector('[src="/vendor/mermaid.min.js"]');
+    expect(asset).not.toBeNull();
+    return asset;
+  });
+  script?.dispatchEvent(new Event("load"));
+  await vi.waitFor(() => {
+    expect(view.contentDOM.querySelector(".mermaid svg")).not.toBeNull();
+  });
+  expect(initialize).toHaveBeenLastCalledWith(
+    expect.objectContaining({ securityLevel: "strict", theme: "dark" }),
+  );
+
+  dark = false;
+  for (const listener of listeners) listener();
+  await vi.waitFor(() => {
+    expect(initialize).toHaveBeenLastCalledWith(
+      expect.objectContaining({ securityLevel: "strict", theme: "default" }),
+    );
+  });
+  expect(view.contentDOM.querySelector(".mermaid svg")).not.toBeNull();
   expect(view.state.doc.toString()).toBe(source);
 });
