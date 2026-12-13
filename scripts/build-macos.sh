@@ -52,7 +52,7 @@ stage=$(mktemp -d "$release_root/.build.XXXXXX")
     "${MAKE:-make}" desktop-deps vendor
     target_dir=$(cargo metadata --no-deps --format-version 1 | node -p \
         'JSON.parse(require("node:fs").readFileSync(0, "utf8")).target_directory')
-    version=$(node -p 'require("./apps/desktop/src-tauri/tauri.conf.json").version')
+    version=$(node scripts/version.mjs)
     cargo build --locked --release --target "$target" -p nimmd-ffi
     mkdir "$stage/ffi"
     ln -s "$target_dir/$target/release/libnimmd_ffi.a" "$stage/ffi/libnimmd_ffi.a"
@@ -66,8 +66,8 @@ stage=$(mktemp -d "$release_root/.build.XXXXXX")
 
     appex="$stage/products/NimMDQuickLook.appex"
     [[ -d "$appex" ]] || fail 'Xcode не собрал NimMDQuickLook.appex.'
-    node -e 'console.log(JSON.stringify({bundle: {createUpdaterArtifacts: false,
-        macOS: {files: {"PlugIns/NimMDQuickLook.appex": process.argv[1]}}}}))' "$appex" \
+    node -e 'console.log(JSON.stringify({version: process.argv[2], bundle: {createUpdaterArtifacts: false,
+        macOS: {files: {"PlugIns/NimMDQuickLook.appex": process.argv[1]}}}}))' "$appex" "$version" \
         > "$stage/tauri.conf.json"
     pnpm -C apps/desktop tauri build --target "$target" --bundles app --no-sign --ci \
         --config "$stage/tauri.conf.json" -- --locked

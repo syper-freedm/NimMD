@@ -1,9 +1,10 @@
 [package]
 name = "nimmd-desktop"
-version = "0.10.0"
+version.workspace = true
 edition.workspace = true
 license.workspace = true
 rust-version = "1.90"
+publish = false
 default-run = "nimmd"
 
 [[bin]]
@@ -14,8 +15,8 @@ path = "src/main.rs"
 tauri-build = { version = "=2.7.6", features = [] }
 
 [dependencies]
-nimmd-assets = { version = "0.10", path = "../../../crates/nimmd-assets" }
-nimmd-core = { version = "0.10", path = "../../../crates/nimmd-core" }
+nimmd-assets = { path = "../../../crates/nimmd-assets" }
+nimmd-core = { path = "../../../crates/nimmd-core" }
 same-file = "1"
 serde.workspace = true
 tauri = { version = "=2.12.7", features = [] }

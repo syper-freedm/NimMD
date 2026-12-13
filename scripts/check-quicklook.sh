@@ -17,6 +17,7 @@ case "$target" in
     *) echo "Не поддерживается нативная цель Rust $target." >&2; exit 1 ;;
 esac
 
+version=$(node scripts/version.mjs)
 target_dir=$(cargo metadata --no-deps --format-version 1 | node -p \
     'JSON.parse(require("node:fs").readFileSync(0, "utf8")).target_directory')
 cargo build --locked -p nimmd-ffi
@@ -27,5 +28,6 @@ cbindgen --config crates/nimmd-ffi/cbindgen.toml --crate nimmd-ffi --output "$st
 xcodebuild -project apps/macos-quicklook/NimMDQuickLook.xcodeproj \
     -scheme NimMDQuickLook -configuration Debug -destination 'generic/platform=macOS' \
     -derivedDataPath "$stage/xcode" ARCHS="$arch" ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO \
-    CONFIGURATION_BUILD_DIR="$stage/products" NIMMD_FFI_DIR="$stage/ffi" build
+    CONFIGURATION_BUILD_DIR="$stage/products" NIMMD_FFI_DIR="$stage/ffi" \
+    MARKETING_VERSION="$version" CURRENT_PROJECT_VERSION="$version" build
 [[ -d "$stage/products/NimMDQuickLook.appex" ]]

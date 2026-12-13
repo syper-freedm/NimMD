@@ -1,19 +1,19 @@
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
-VERSION ?=
 NOTES ?=
-PUSH ?=
-REMOTE ?= origin
 SIGNING_KEY ?=
 
-.PHONY: help test desktop-deps desktop-check quicklook-check build-macos \
+.PHONY: help version test desktop-deps desktop-check quicklook-check build-macos \
 	release release-local release-tag frontend-lint bench bench-check snap \
 	lint fmt-check clippy doc semgrep deny vendor npm-licenses unused-deps \
 	secrets workflows agnix syntaxes
 
 help: ## Показать список команд
 	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z0-9_-]+:.*## / {printf "  %-16s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
+
+version: ## Вывести текущую версию проекта из Cargo.toml
+	@node scripts/version.mjs
 
 test: desktop-deps ## Запустить тесты Rust, скриптов и frontend
 	cargo test --workspace
@@ -47,11 +47,8 @@ release: ## Собрать релиз macOS (ключ из env или SIGNING_KE
 release-local: ## Собрать релиз macOS локально с временным ключом
 	bash scripts/build-macos-local.sh
 
-release-tag: export RELEASE_VERSION = $(VERSION)
 release-tag: export RELEASE_NOTES = $(NOTES)
-release-tag: export RELEASE_PUSH = $(PUSH)
-release-tag: export RELEASE_REMOTE = $(REMOTE)
-release-tag: ## Создать аннотированный тег релиза vX.Y.Z (VERSION=, NOTES=, PUSH=1)
+release-tag: ## Создать и отправить тег vX.Y.Z из Cargo.toml в origin (NOTES=...)
 	node scripts/release-tag.mjs
 
 frontend-lint: desktop-deps ## Проверить TypeScript и ESLint frontend

@@ -26,7 +26,7 @@ make snap          # принять снапшоты insta (cargo install cargo-
 make vendor        # собрать KaTeX и Mermaid в packages/vendor/dist (нужен npm-реестр)
 make release       # собрать релиз macOS (TAURI_SIGNING_PRIVATE_KEY* или SIGNING_KEY=/путь)
 make release-local # локальная сборка релиза macOS с временным ключом
-make release-tag   # создать тег релиза vX.Y.Z (VERSION=, NOTES=, PUSH=1, REMOTE=origin)
+make release-tag   # создать тег vX.Y.Z из Cargo.toml и отправить в origin (опционально: NOTES=)
 cargo test -p nimmd-core --test text strip_bom   # один тест: файл tests/text.rs, фильтр по имени
 cargo fmt --all
 ```

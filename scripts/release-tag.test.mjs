@@ -1,10 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { createReleaseTag, readProjectVersions } from "./release-tag.mjs";
+import { createReleaseTag } from "./release-tag.mjs";
+import { WORKSPACE_CRATES } from "./version.mjs";
 
 function writeRepoFile(rootDir, relPath, content) {
   const fullPath = join(rootDir, relPath);
@@ -16,59 +17,53 @@ function git(cwd, args) {
   return execFileSync("git", args, { cwd, encoding: "utf8" });
 }
 
+function buildCargoLock(version, overrides = {}) {
+  return WORKSPACE_CRATES.map((name) => {
+    const pkgVersion = overrides[name] ?? version;
+    return `[[package]]\nname = "${name}"\nversion = "${pkgVersion}"\n`;
+  }).join("\n");
+}
+
 function createFixtureRepo(version = "0.11.0") {
   const dir = mkdtempSync(join(tmpdir(), "nimmd-release-tag-"));
+  const bare = mkdtempSync(join(tmpdir(), "nimmd-release-bare-"));
+
+  git(bare, ["init", "--bare"]);
   git(dir, ["init"]);
   git(dir, ["config", "user.name", "NimMD Test"]);
   git(dir, ["config", "user.email", "test@example.invalid"]);
   git(dir, ["config", "commit.gpgsign", "false"]);
   git(dir, ["config", "tag.gpgsign", "false"]);
+  git(dir, ["remote", "add", "origin", bare]);
 
   writeRepoFile(
     dir,
+    "Cargo.toml",
+    `[workspace]\nmembers = ["crates/nimmd-core"]\n\n[workspace.package]\nversion = "${version}"\nedition = "2024"\n`,
+  );
+  writeRepoFile(dir, "Cargo.lock", buildCargoLock(version));
+  writeRepoFile(
+    dir,
     "apps/desktop/src-tauri/tauri.conf.json",
-    JSON.stringify({ productName: "NimMD", version }, null, 2) + "\n",
-  );
-  writeRepoFile(
-    dir,
-    "apps/desktop/package.json",
-    JSON.stringify({ name: "nimmd-desktop", version }, null, 2) + "\n",
-  );
-  for (const cargoPath of [
-    "apps/desktop/src-tauri/Cargo.toml",
-    "crates/nimmd-core/Cargo.toml",
-    "crates/nimmd-assets/Cargo.toml",
-    "crates/nimmd-ffi/Cargo.toml",
-  ]) {
-    writeRepoFile(
-      dir,
-      cargoPath,
-      `[package]\nname = "pkg"\nversion = "${version}"\n\n[dependencies]\nother = { version = "1.0.0" }\n`,
-    );
-  }
-  writeRepoFile(
-    dir,
-    "apps/macos-quicklook/NimMDQuickLook.xcconfig",
-    `PRODUCT_NAME = NimMDQuickLook\nMARKETING_VERSION = ${version}\nCURRENT_PROJECT_VERSION = ${version}\n`,
+    JSON.stringify({ productName: "NimMD" }, null, 2) + "\n",
   );
 
   git(dir, ["add", "."]);
   git(dir, ["commit", "-m", "init"]);
-  return dir;
+  return { dir, bare };
 }
 
-test("создаёт аннотированный тег с сообщением по умолчанию", () => {
-  const dir = createFixtureRepo("0.11.0");
+test("берёт версию из Cargo.toml, создаёт аннотированный тег и отправляет его в origin", () => {
+  const { dir, bare } = createFixtureRepo("0.11.0");
   try {
-    const res = createReleaseTag({ rootDir: dir });
+    const res = createReleaseTag({ rootDir: dir, stdio: "ignore" });
     assert.deepEqual(res, {
       tag: "v0.11.0",
       version: "0.11.0",
       message: "Выпуск NimMD 0.11.0 для macOS.",
-      pushed: false,
       remote: "origin",
     });
-    const info = git(dir, [
+    const info = git(bare, [
       "for-each-ref",
       "--format=%(objecttype)|%(contents)",
       "refs/tags/v0.11.0",
@@ -76,21 +71,22 @@ test("создаёт аннотированный тег с сообщением
     assert.equal(info, "tag|Выпуск NimMD 0.11.0 для macOS.");
   } finally {
     rmSync(dir, { recursive: true, force: true });
+    rmSync(bare, { recursive: true, force: true });
   }
 });
 
-test("принимает VERSION с префиксом v или без него и пользовательские NOTES", () => {
-  const dir = createFixtureRepo("0.11.0");
+test("отправляет тег с пользовательскими NOTES и спецсимволами", () => {
+  const { dir, bare } = createFixtureRepo("0.11.0");
   try {
     const notes = 'Релиз "NimMD" с символами $HOME и `backticks`';
     const res = createReleaseTag({
       rootDir: dir,
-      version: "v0.11.0",
       notes,
+      stdio: "ignore",
     });
     assert.equal(res.tag, "v0.11.0");
     assert.equal(res.message, notes);
-    const contents = git(dir, [
+    const contents = git(bare, [
       "for-each-ref",
       "--format=%(contents)",
       "refs/tags/v0.11.0",
@@ -98,123 +94,93 @@ test("принимает VERSION с префиксом v или без него 
     assert.equal(contents, notes);
   } finally {
     rmSync(dir, { recursive: true, force: true });
+    rmSync(bare, { recursive: true, force: true });
   }
 });
 
-test("отвергает неверный формат VERSION", () => {
-  const dir = createFixtureRepo("0.11.0");
+test("отвергает устаревшие версии в Cargo.lock", () => {
+  const { dir, bare } = createFixtureRepo("0.11.0");
   try {
-    for (const bad of ["0.11", "v0.11.0-rc1", "vv0.11.0", "abc"]) {
-      assert.throws(
-        () => createReleaseTag({ rootDir: dir, version: bad }),
-        /вид X\.Y\.Z/,
-      );
-    }
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
-
-test("отвергает VERSION, не совпадающую с tauri.conf.json", () => {
-  const dir = createFixtureRepo("0.11.0");
-  try {
-    assert.throws(
-      () => createReleaseTag({ rootDir: dir, version: "0.12.0" }),
-      /не совпадает с версией 0\.11\.0/,
-    );
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
-
-test("отвергает расхождение версий в манифестах проекта", () => {
-  const dir = createFixtureRepo("0.11.0");
-  try {
-    const xcconfig = "apps/macos-quicklook/NimMDQuickLook.xcconfig";
-    const original = readFileSync(join(dir, xcconfig), "utf8");
     writeRepoFile(
       dir,
-      xcconfig,
-      original.replace("CURRENT_PROJECT_VERSION = 0.11.0", "CURRENT_PROJECT_VERSION = 0.10.0"),
+      "Cargo.lock",
+      buildCargoLock("0.11.0", { "nimmd-desktop": "0.10.0" }),
     );
-    git(dir, ["add", xcconfig]);
-    git(dir, ["commit", "-m", "skew version"]);
+    git(dir, ["add", "Cargo.lock"]);
+    git(dir, ["commit", "-m", "stale lock"]);
 
-    const versions = readProjectVersions(dir);
-    assert.equal(versions.length, 8);
     assert.throws(
-      () => createReleaseTag({ rootDir: dir }),
-      /расходятся[\s\S]*CURRENT_PROJECT_VERSION/,
+      () => createReleaseTag({ rootDir: dir, stdio: "ignore" }),
+      /Cargo\.lock[\s\S]*nimmd-desktop: 0\.10\.0/,
     );
   } finally {
     rmSync(dir, { recursive: true, force: true });
+    rmSync(bare, { recursive: true, force: true });
+  }
+});
+
+test("отвергает расходящееся поле version в tauri.conf.json", () => {
+  const { dir, bare } = createFixtureRepo("0.11.0");
+  try {
+    writeRepoFile(
+      dir,
+      "apps/desktop/src-tauri/tauri.conf.json",
+      JSON.stringify({ productName: "NimMD", version: "0.10.0" }, null, 2) +
+        "\n",
+    );
+    git(dir, ["add", "apps/desktop/src-tauri/tauri.conf.json"]);
+    git(dir, ["commit", "-m", "stray tauri version"]);
+
+    assert.throws(
+      () => createReleaseTag({ rootDir: dir, stdio: "ignore" }),
+      /tauri\.conf\.json расходится с Cargo\.toml/,
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+    rmSync(bare, { recursive: true, force: true });
   }
 });
 
 test("отвергает создание тега при грязном рабочем дереве", () => {
-  const dir = createFixtureRepo("0.11.0");
+  const { dir, bare } = createFixtureRepo("0.11.0");
   try {
     writeRepoFile(dir, "dirty.txt", "change\n");
     assert.throws(
-      () => createReleaseTag({ rootDir: dir }),
+      () => createReleaseTag({ rootDir: dir, stdio: "ignore" }),
       /незафиксированные изменения/,
     );
   } finally {
     rmSync(dir, { recursive: true, force: true });
+    rmSync(bare, { recursive: true, force: true });
   }
 });
 
-test("отвергает повторное создание существующего тега", () => {
-  const dir = createFixtureRepo("0.11.0");
+test("отвергает повторное создание уже существующего локального тега", () => {
+  const { dir, bare } = createFixtureRepo("0.11.0");
   try {
-    createReleaseTag({ rootDir: dir, version: "0.11.0" });
+    createReleaseTag({ rootDir: dir, stdio: "ignore" });
     assert.throws(
-      () => createReleaseTag({ rootDir: dir, version: "0.11.0" }),
+      () => createReleaseTag({ rootDir: dir, stdio: "ignore" }),
       /уже существует/,
     );
   } finally {
     rmSync(dir, { recursive: true, force: true });
+    rmSync(bare, { recursive: true, force: true });
   }
 });
 
-test("отвергает некорректные PUSH и REMOTE", () => {
-  const dir = createFixtureRepo("0.11.0");
+test("удаляет локальный тег при ошибке отправки в origin", () => {
+  const { dir, bare } = createFixtureRepo("0.11.0");
   try {
-    assert.throws(
-      () => createReleaseTag({ rootDir: dir, push: "yes" }),
-      /Некорректное значение PUSH/,
+    rmSync(bare, { recursive: true, force: true });
+    assert.throws(() => createReleaseTag({ rootDir: dir, stdio: "ignore" }));
+
+    const localCheck = spawnSync(
+      "git",
+      ["rev-parse", "-q", "--verify", "refs/tags/v0.11.0"],
+      { cwd: dir, stdio: "ignore" },
     );
-    assert.throws(
-      () => createReleaseTag({ rootDir: dir, remote: "--upload-pack=evil" }),
-      /Некорректное имя remote/,
-    );
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
-
-test("отправляет тег в remote при PUSH=1", () => {
-  const dir = createFixtureRepo("0.11.0");
-  const bare = mkdtempSync(join(tmpdir(), "nimmd-release-bare-"));
-  try {
-    git(bare, ["init", "--bare"]);
-    git(dir, ["remote", "add", "upstream", bare]);
-
-    const res = createReleaseTag({
-      rootDir: dir,
-      push: "1",
-      remote: "upstream",
-      stdio: "ignore",
-    });
-    assert.equal(res.pushed, true);
-    assert.equal(res.remote, "upstream");
-
-    const remoteTag = git(bare, [
-      "for-each-ref",
-      "--format=%(refname:short)",
-      "refs/tags/v0.11.0",
-    ]).trim();
-    assert.equal(remoteTag, "v0.11.0");
+    assert.equal(localCheck.status, 1);
   } finally {
     rmSync(dir, { recursive: true, force: true });
     rmSync(bare, { recursive: true, force: true });

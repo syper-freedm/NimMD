@@ -27,9 +27,9 @@ jobs:
           TAG: ${{ github.ref_name }}
           HAS_SIGNING_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
         run: |
-          version=$(node -p 'require("./apps/desktop/src-tauri/tauri.conf.json").version')
+          version=$(node scripts/version.mjs)
           if [[ $TAG != "v$version" ]]; then
-              echo "::error::Тег $TAG не совпадает с версией v$version из tauri.conf.json. Сборка не запущена."
+              echo "::error::Тег $TAG не совпадает с версией v$version из Cargo.toml. Сборка не запущена."
               exit 1
           fi
           if [[ $HAS_SIGNING_KEY != true ]]; then

@@ -16,11 +16,7 @@ use minisign_verify::{PublicKey, Signature};
 use semver::Version;
 
 fn current_version() -> Version {
-    let config: serde_json::Value = serde_json::from_slice(
-        &fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("tauri.conf.json")).unwrap(),
-    )
-    .unwrap();
-    Version::parse(config["version"].as_str().unwrap()).unwrap()
+    Version::parse(env!("CARGO_PKG_VERSION")).unwrap()
 }
 
 fn next_version(current: &Version) -> String {
