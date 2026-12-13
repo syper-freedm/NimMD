@@ -1,4 +1,4 @@
-//! Сборка встроенного дампа синтаксисов `assets/syntaxes.packdump` (рецепт `just syntaxes`):
+//! Сборка встроенного дампа синтаксисов `assets/syntaxes.packdump` (цель `make syntaxes`):
 //! стандартный набор syntect и грамматики из `assets/syntaxes/`.
 
 use std::error::Error;

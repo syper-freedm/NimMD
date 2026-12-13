@@ -98,7 +98,7 @@ pub(crate) fn split_head(code: &str, limit: usize) -> (&str, &str) {
     code.split_at_checked(end).unwrap_or((code, ""))
 }
 
-/// Встроенный набор грамматик (`assets/syntaxes.packdump`, рецепт `just syntaxes`);
+/// Встроенный набор грамматик (`assets/syntaxes.packdump`, цель `make syntaxes`);
 /// дамп не прочитан — пустой набор, код выводится без подсветки.
 fn syntaxes() -> &'static SyntaxSet {
     static SYNTAXES: OnceLock<SyntaxSet> = OnceLock::new();

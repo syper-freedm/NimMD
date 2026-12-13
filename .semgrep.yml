@@ -1,4 +1,4 @@
-# Инварианты NimMD, которые не ловят clippy и ESLint. Запуск: just semgrep.
+# Инварианты NimMD, которые не ловят clippy и ESLint. Запуск: make semgrep.
 # Правило ослабляется только точечным `nosemgrep: <id>` с причиной рядом.
 rules:
   - id: nimmd-core-no-io

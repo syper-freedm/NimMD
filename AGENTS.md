@@ -19,16 +19,19 @@ NimMD — быстрый лёгкий просмотрщик и редактор
 ## Команды
 
 ```sh
-just test          # cargo test --workspace + node --test scripts/*.test.mjs
-just lint          # всё: fmt-check clippy doc semgrep deny vendor npm-licenses unused-deps secrets workflows frontend-lint agnix
-just clippy        # cargo clippy --workspace --all-targets -- -D warnings
-just snap          # принять снапшоты insta (cargo install cargo-insta); insta подключат к ядру в Task 3 плана
-just vendor        # собрать KaTeX и Mermaid в packages/vendor/dist (нужен npm-реестр)
+make test          # cargo test --workspace + node --test scripts/*.test.mjs + pnpm -C apps/desktop test
+make lint          # всё: fmt-check clippy doc semgrep deny vendor npm-licenses unused-deps secrets workflows frontend-lint agnix
+make clippy        # cargo clippy --workspace --all-targets -- -D warnings
+make snap          # принять снапшоты insta (cargo install cargo-insta); insta подключат к ядру в Task 3 плана
+make vendor        # собрать KaTeX и Mermaid в packages/vendor/dist (нужен npm-реестр)
+make release       # собрать релиз macOS (TAURI_SIGNING_PRIVATE_KEY* или SIGNING_KEY=/путь)
+make release-local # локальная сборка релиза macOS с временным ключом
+make release-tag   # создать тег релиза vX.Y.Z (VERSION=, NOTES=, PUSH=1, REMOTE=origin)
 cargo test -p nimmd-core --test text strip_bom   # один тест: файл tests/text.rs, фильтр по имени
 cargo fmt --all
 ```
 
-`just lint` требует установленных `semgrep`, `cargo-deny`, `cargo-machete`, `gitleaks`,
+`make lint` требует установленных `semgrep`, `cargo-deny`, `cargo-machete`, `gitleaks`,
 `actionlint`, `zizmor`, `pnpm`, `agnix` и сети (`vendor` ставит пакеты из npm, `deny` качает базу RustSec).
 В CI проверка приложения, тесты, бенчмарк и линтеры запускаются на macOS.
 
@@ -65,8 +68,8 @@ cargo fmt --all
 - Ключ `markdown:` во frontmatter побеждает эвристику детектора диалекта.
 - HTML-фрагмент не зависит от `Profile`: от профиля зависят только подключаемые скрипты и
   поле `Rendered.profile`, поэтому ошибка детектора не портит отображение.
-- Порог: рендер файла 1 МБ ≤ 100 мс на Apple Silicon: `just bench-check` (тест `crates/nimmd-core/tests/perf.rs`,
-  в CI на macOS с `NIMMD_BENCH_FACTOR=3`), замеры — `just bench` (criterion).
+- Порог: рендер файла 1 МБ ≤ 100 мс на Apple Silicon: `make bench-check` (тест `crates/nimmd-core/tests/perf.rs`,
+  в CI на macOS с `NIMMD_BENCH_FACTOR=3`), замеры — `make bench` (criterion).
 
 ## Соглашения
 

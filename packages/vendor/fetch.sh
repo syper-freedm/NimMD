@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Сборка KaTeX и Mermaid (без elkjs) в packages/vendor/dist; запуск: just vendor
+# Сборка KaTeX и Mermaid (без elkjs) в packages/vendor/dist; запуск: make vendor
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 pnpm install --frozen-lockfile

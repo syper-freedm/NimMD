@@ -1,4 +1,4 @@
-//! Порог скорости рендера (спек: 1 МБ ≤ 100 мс на Apple Silicon): `just bench-check`.
+//! Порог скорости рендера (спек: 1 МБ ≤ 100 мс на Apple Silicon): `make bench-check`.
 
 #[path = "../benches/inputs.rs"]
 mod inputs;
@@ -20,7 +20,7 @@ fn factor() -> u32 {
 }
 
 #[test]
-#[ignore = "порог скорости в release: just bench-check"]
+#[ignore = "порог скорости в release: make bench-check"]
 fn render_one_mib_within_budget() {
     let budget = BUDGET * factor();
     let mut medians = Vec::new();

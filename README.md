@@ -26,7 +26,7 @@
 
 ## Сборка из исходников
 
-Понадобятся полный Xcode, стабильный Rust через rustup, `just`, Node.js 26
+Понадобятся полный Xcode, стабильный Rust через rustup, `make`, Node.js 26
 и pnpm 12.21.0. Для упаковки установите cbindgen и cargo-about.
 
 ```sh
@@ -40,14 +40,13 @@ cargo install --locked cargo-about --version 0.9.3 --features cli
 локальной сборки и проверки создайте отдельный ключ вне репозитория.
 
 ```sh
-just desktop-deps
-signing_dir=$(mktemp -d)
-(umask 077
- pnpm -C apps/desktop tauri signer generate --ci --password '' \
-   --write-keys "$signing_dir/updater.key" > "$signing_dir/generate.log")
-env -u TAURI_SIGNING_PRIVATE_KEY \
-  TAURI_SIGNING_PRIVATE_KEY_PATH="$signing_dir/updater.key" \
-  TAURI_SIGNING_PRIVATE_KEY_PASSWORD='' just build-macos
+make release-local
+```
+
+Или с постоянным ключом подписи:
+
+```sh
+make release SIGNING_KEY=/абсолютный/путь/к/updater.key
 ```
 
 Для проверки подписи используйте открытый ключ `$signing_dir/updater.key.pub`.
@@ -69,7 +68,16 @@ env -u TAURI_SIGNING_PRIVATE_KEY \
 не совпадёт с ключом внутри приложения, и как обновление она не установится.
 
 Выпуск запускает тег `vX.Y.Z`, равный `v` и версии из `tauri.conf.json`
-([release.yml](.github/workflows/release.yml)). Он собирает подписанный `NimMD.dmg`
+([release.yml](.github/workflows/release.yml)). Создать тег и при необходимости
+отправить его в `origin` можно командой:
+
+```sh
+make release-tag                              # локальный аннотированный тег vX.Y.Z
+make release-tag VERSION=0.10.0 NOTES="…"     # проверить версию и задать заметки релиза
+make release-tag PUSH=1                       # создать тег и отправить его в origin
+```
+
+Он собирает подписанный `NimMD.dmg`
 и публикует вместе с `NimMD.app.tar.gz`, `NimMD.app.tar.gz.sig` и `latest.json`,
 который читает приложение. В манифесте одна платформа — та, на которой собран тег:
 `macos-latest` даёт Apple Silicon (`darwin-aarch64`), отдельный выпуск Intel в v1 не собирается.
@@ -89,11 +97,15 @@ env -u TAURI_SIGNING_PRIVATE_KEY \
 ## Команды
 
 ```sh
-just test     # тесты Rust, скриптов и frontend (Vitest)
-just lint     # форматирование, clippy, semgrep, лицензии, секреты, CI
-just bench    # замеры рендера (criterion)
-just vendor   # собрать KaTeX и Mermaid в packages/vendor/dist
-just desktop-check # cargo check приложения и сборка frontend
+make help          # список всех команд Makefile
+make test          # тесты Rust, скриптов и frontend (Vitest)
+make lint          # форматирование, clippy, semgrep, лицензии, секреты, CI
+make bench         # замеры рендера (criterion)
+make vendor        # собрать KaTeX и Mermaid в packages/vendor/dist
+make desktop-check # cargo check приложения и сборка frontend
+make release       # собрать релиз macOS (ключ из env или SIGNING_KEY=/путь)
+make release-local # собрать релиз macOS локально с временным ключом
+make release-tag   # создать тег vX.Y.Z (VERSION=, NOTES=, PUSH=1)
 ```
 
 ## Приложение
@@ -103,7 +115,7 @@ just desktop-check # cargo check приложения и сборка frontend
 Проект использует TypeScript 6.0.3, совместимый с текущим typescript-eslint.
 
 ```sh
-just desktop-deps
+make desktop-deps
 pnpm -C apps/desktop tauri dev -- -- file.md
 pnpm -C apps/desktop tauri dev -- -- --view file.md
 pnpm -C apps/desktop tauri build --debug --no-bundle

@@ -15,7 +15,7 @@ if [[ -z ${TAURI_SIGNING_PRIVATE_KEY:-} ]]; then
         fail 'Укажите ключ архива: TAURI_SIGNING_PRIVATE_KEY или абсолютный путь TAURI_SIGNING_PRIVATE_KEY_PATH.'
 fi
 
-for tool in cargo cbindgen cargo-about just node pnpm rustc xcodebuild codesign hdiutil; do
+for tool in cargo cbindgen cargo-about make node pnpm rustc xcodebuild codesign hdiutil; do
     command -v "$tool" >/dev/null || fail "Требуется $tool."
 done
 
@@ -49,7 +49,7 @@ stage=$(mktemp -d "$release_root/.build.XXXXXX")
 (
     # Сборочные процессы не получают ключ обновления.
     unset TAURI_SIGNING_PRIVATE_KEY TAURI_SIGNING_PRIVATE_KEY_PATH TAURI_SIGNING_PRIVATE_KEY_PASSWORD
-    just desktop-deps vendor
+    "${MAKE:-make}" desktop-deps vendor
     target_dir=$(cargo metadata --no-deps --format-version 1 | node -p \
         'JSON.parse(require("node:fs").readFileSync(0, "utf8")).target_directory')
     version=$(node -p 'require("./apps/desktop/src-tauri/tauri.conf.json").version')

@@ -56,7 +56,7 @@ assert!(out.html.contains(&out.body));
 | `max_bytes`     | 10 МБ        | Длиннее — рендерится префикс по границе символа, `truncated = true`                                                            |
 | `profile`       | `None`       | Переопределить детектор; `None` — профиль определяет `detect`                                                                  |
 
-Файлы бандлов для `assets` собираются в `packages/vendor/dist` (`just vendor`).
+Файлы бандлов для `assets` собираются в `packages/vendor/dist` (`make vendor`).
 
 ## Гарантии
 
@@ -69,7 +69,7 @@ assert!(out.html.contains(&out.body));
   детектора не портит отображение. Ключ `markdown:` во frontmatter побеждает эвристику.
 - BOM отрезается, переносы `\r\n` нормализуются; исходный стиль возвращается в `line_ending`,
   чтобы хост сохранил файл как был.
-- Рендер файла 1 МБ — не дольше 100 мс на Apple Silicon (`just bench-check`).
+- Рендер файла 1 МБ — не дольше 100 мс на Apple Silicon (`make bench-check`).
 
 ## Правила для хостов
 

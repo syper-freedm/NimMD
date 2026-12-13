@@ -1,4 +1,4 @@
-//! Бенчмарк `render` на входах от мебибайта (`just bench`).
+//! Бенчмарк `render` на входах от мебибайта (`make bench`).
 
 mod inputs;
 
