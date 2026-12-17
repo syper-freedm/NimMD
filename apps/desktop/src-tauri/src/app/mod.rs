@@ -121,9 +121,18 @@ struct RenderedView {
     window_label: String,
 }
 
+fn highlight_code(lang: &str, code: &str) -> Vec<nimmd_core::Span> {
+    let token = lang.split_once(',').map_or(lang, |(left, _)| left);
+    if token.eq_ignore_ascii_case("csv") {
+        nimmd_core::highlight_csv(code)
+    } else {
+        nimmd_core::highlight(lang, code)
+    }
+}
+
 #[tauri::command]
 async fn highlight(lang: String, code: String) -> Result<Vec<nimmd_core::Span>, String> {
-    tauri::async_runtime::spawn_blocking(move || nimmd_core::highlight(&lang, &code))
+    tauri::async_runtime::spawn_blocking(move || highlight_code(&lang, &code))
         .await
         .map_err(|error| error.to_string())
 }
@@ -439,7 +448,19 @@ pub fn request_editor_restart(app: &AppHandle) {
 
 #[cfg(test)]
 mod tests {
-    use super::external_url;
+    use super::{external_url, highlight_code};
+
+    #[test]
+    fn highlight_routes_csv_case_insensitively() {
+        for lang in ["csv", "CSV", "csv,header"] {
+            let spans = highlight_code(lang, "a,b\n1,2\n");
+            assert_eq!(spans[0].class, "c0", "{lang}");
+            assert_eq!(spans[1].class, "d", "{lang}");
+            assert_eq!(spans[2].class, "c1", "{lang}");
+        }
+        let json = highlight_code("json", "{\"a\": 1}\n");
+        assert!(json.iter().any(|span| span.class.contains("json")));
+    }
 
     #[test]
     fn only_external_web_and_mail_links_are_opened() {

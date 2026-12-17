@@ -16,7 +16,8 @@ import {
 } from "@codemirror/view";
 import { blockPreview } from "./block-preview";
 import { codePreview } from "./code-preview";
-import { editorText, normalizeCrlf } from "./editor-file";
+import { dataHighlight } from "./data-highlight";
+import { editorText, normalizeCrlf, type FileKind } from "./editor-file";
 import { editorLinks, inlineDecorations } from "./inline-preview";
 import { markdownLanguage } from "./markdown";
 import { isDarkTheme, watchTheme } from "./theme";
@@ -95,10 +96,15 @@ const syncDarkTheme = ViewPlugin.fromClass(
 const editorTheme = EditorView.theme({
   "&": { minHeight: "12rem" },
   "&.cm-focused": { outline: "none" },
+  ".cm-scroller": { fontFamily: "inherit" },
   ".cm-content": {
-    fontFamily: "inherit",
     padding: "1rem 0",
     caretColor: "var(--fg)",
+  },
+  ".cm-lineWrapping": {
+    wordBreak: "normal",
+    overflowWrap: "normal",
+    minWidth: "0",
   },
   ".cm-cursor, .cm-dropCursor": { borderLeftColor: "var(--fg)" },
   ".cm-selectionBackground": { backgroundColor: "var(--selection-bg)" },
@@ -108,54 +114,50 @@ const editorTheme = EditorView.theme({
   ".cm-line": { padding: "0" },
 });
 
+const editorLabels: Readonly<Record<FileKind, string>> = {
+  markdown: "Исходный текст Markdown",
+  toml: "Исходный текст TOML",
+  yaml: "Исходный текст YAML",
+  json: "Исходный текст JSON",
+  csv: "Исходный текст CSV",
+  text: "Исходный текст",
+};
+
 export function mountEditor(
   parent: HTMLElement,
   source: string,
   {
+    kind = "markdown",
     windowLabel,
     onChange,
     onSave,
   }: {
+    kind?: FileKind;
     windowLabel?: string;
     onChange?: () => void;
     onSave?: () => void;
   } = {},
 ): EditorView {
   const doc = editorText(source);
-  return new EditorView({
-    parent,
-    state: EditorState.create({
-      doc,
-      extensions: [
-        editability.of([]),
-        darkTheme.of(EditorView.darkTheme.of(isDarkTheme(parent.ownerDocument))),
-        syncDarkTheme,
-        EditorState.lineSeparator.of("\n"),
-        EditorView.updateListener.of((update) => {
-          if (update.docChanged) onChange?.();
-        }),
-        EditorView.clipboardInputFilter.of(normalizeCrlf),
-        EditorView.contentAttributes.of({
-          "aria-label": "Исходный текст Markdown",
-        }),
-        EditorView.lineWrapping,
+  const isMarkdown = kind === "markdown";
+  const saveKey = {
+    key: "Mod-s",
+    run() {
+      if (!onSave) return false;
+      onSave();
+      return true;
+    },
+  };
+  const modeExtensions = isMarkdown
+    ? [
         markdownLanguage(doc),
-        history(),
         previewEnabled,
         blockPreview(windowLabel, (state) => state.field(previewEnabled)),
         codePreview((state) => state.field(previewEnabled)),
         livePreview,
         editorLinks,
-        editorTheme,
         keymap.of([
-          {
-            key: "Mod-s",
-            run() {
-              if (!onSave) return false;
-              onSave();
-              return true;
-            },
-          },
+          saveKey,
           {
             key: "Mod-/",
             run(view) {
@@ -166,6 +168,35 @@ export function mountEditor(
           ...defaultKeymap.filter((binding) => binding.key !== "Mod-/"),
           ...historyKeymap,
         ]),
+      ]
+    : [
+        ...(kind === "text" ? [] : [dataHighlight(kind)]),
+        keymap.of([saveKey, ...defaultKeymap, ...historyKeymap]),
+      ];
+
+  return new EditorView({
+    parent,
+    state: EditorState.create({
+      doc,
+      extensions: [
+        editability.of([]),
+        darkTheme.of(
+          EditorView.darkTheme.of(isDarkTheme(parent.ownerDocument)),
+        ),
+        syncDarkTheme,
+        EditorState.lineSeparator.of("\n"),
+        EditorView.updateListener.of((update) => {
+          if (update.docChanged) onChange?.();
+        }),
+        EditorView.clipboardInputFilter.of(normalizeCrlf),
+        EditorView.editorAttributes.of({ "data-kind": kind }),
+        EditorView.contentAttributes.of({
+          "aria-label": editorLabels[kind],
+        }),
+        EditorView.lineWrapping,
+        history(),
+        editorTheme,
+        ...modeExtensions,
       ],
     }),
   });

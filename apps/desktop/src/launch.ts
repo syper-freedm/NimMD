@@ -120,6 +120,7 @@ async function openEditor(
       content.replaceChildren(editorRoot);
       editorRoot.replaceChildren(notice);
       view = mountEditor(editorRoot, next.source, {
+        kind: next.kind,
         windowLabel: next.windowLabel,
         onChange: () => {
           file?.changed();
@@ -212,7 +213,7 @@ function renderEmptySummary(
   const note = doc.createElement("p");
   note.className = "empty-state-note";
   note.textContent =
-    "Для редактирования подходят файлы Markdown (.md, .markdown, .mdown, .mkd); сохранение — по ⌘S.";
+    "Для редактирования подходят Markdown (.md, .markdown, .mdown, .mkd), TOML (.toml), YAML (.yaml, .yml), JSON (.json, .jsonc, .jsonl, .ndjson, .geojson), CSV (.csv) и текст (.txt); сохранение — по ⌘S.";
 
   const nodes: HTMLElement[] = [heading];
   if (errorList !== null) nodes.push(errorList);

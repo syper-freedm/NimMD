@@ -85,6 +85,10 @@ fn file_kind_from_extension() {
         ("TOML", FileKind::Toml),
         ("yaml", FileKind::Yaml),
         ("yml", FileKind::Yaml),
+        ("jsonc", FileKind::Json),
+        ("JSONL", FileKind::Json),
+        ("ndjson", FileKind::Json),
+        ("GeoJson", FileKind::Json),
         ("CSV", FileKind::Csv),
     ] {
         assert_eq!(FileKind::from_extension(ext), Some(kind), "{ext:?}");

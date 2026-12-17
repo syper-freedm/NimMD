@@ -202,3 +202,19 @@ fn copies_the_access_control_list_without_keeping_the_old_inode() {
     assert!(String::from_utf8_lossy(&permissions.stdout).contains("everyone allow read"));
     assert_ne!(before, fs::metadata(&target).unwrap().ino());
 }
+
+#[test]
+fn recovery_extension_uses_source_extension_with_md_fallback() {
+    use std::path::Path;
+
+    assert_eq!(super::recovery_extension(Path::new("Cargo.toml")), "toml");
+    assert_eq!(
+        super::recovery_extension(Path::new("settings.jsonc")),
+        "jsonc"
+    );
+    assert_eq!(super::recovery_extension(Path::new("README")), "md");
+    assert_eq!(
+        super::recovery_extension(Path::new("file.very_long_extension_name")),
+        "md"
+    );
+}

@@ -9,7 +9,10 @@ interface FileFormat {
 
 export type ReadOnlyReason = "tooLarge" | "notUtf8";
 
+export type FileKind = "markdown" | "toml" | "yaml" | "json" | "csv" | "text";
+
 export type EditorDocument = RenderedView & {
+  kind?: FileKind;
   revision: string | null;
   watchWarning: string | null;
   format?: FileFormat | null;
