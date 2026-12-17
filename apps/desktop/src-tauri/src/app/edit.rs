@@ -12,7 +12,7 @@ use tauri::{Emitter, Manager, WebviewWindow};
 
 use super::{
     RenderedEditor,
-    save::{SaveOutcome, save_canonical},
+    save::{SaveOutcome, recovery_extension, save_canonical},
     view::{DocumentFile, SourceFormat, revision},
     windows::Registry,
 };
@@ -165,11 +165,12 @@ fn recovery_copy(directory: &Path, original: &Path, source: &str) -> io::Result<
     // Учитываем ограничение длины имени файла на macOS.
     let (name, _) = nimmd_core::text::truncate_at_char_boundary(name, 180);
     let stem = format!("{name}.nimmd-recovery-{stamp}");
+    let ext = recovery_extension(original);
     for number in 0.. {
         let path = if number == 0 {
-            directory.join(format!("{stem}.md"))
+            directory.join(format!("{stem}.{ext}"))
         } else {
-            directory.join(format!("{stem}-{number}.md"))
+            directory.join(format!("{stem}-{number}.{ext}"))
         };
         let mut file = match OpenOptions::new()
             .create_new(true)
@@ -360,6 +361,24 @@ mod tests {
             assert_eq!(
                 fs::metadata(path).unwrap().permissions().mode() & 0o777,
                 0o600
+            );
+        }
+    }
+
+    #[test]
+    fn recovery_preserves_original_extension_or_defaults_to_md() {
+        let dir = tempfile::tempdir().unwrap();
+        for (name, expected_ext) in [
+            ("config.json", "json"),
+            ("settings.jsonc", "jsonc"),
+            ("rows.csv", "csv"),
+            ("README", "md"),
+        ] {
+            let copy = recovery_copy(dir.path(), &dir.path().join(name), "data").unwrap();
+            assert_eq!(
+                copy.extension().and_then(std::ffi::OsStr::to_str),
+                Some(expected_ext),
+                "{name}"
             );
         }
     }

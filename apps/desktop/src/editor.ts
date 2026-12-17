@@ -17,11 +17,7 @@ import {
 import { blockPreview } from "./block-preview";
 import { codePreview } from "./code-preview";
 import { dataHighlight } from "./data-highlight";
-import {
-  editorText,
-  normalizeCrlf,
-  type FileKind,
-} from "./editor-file";
+import { editorText, normalizeCrlf, type FileKind } from "./editor-file";
 import { editorLinks, inlineDecorations } from "./inline-preview";
 import { markdownLanguage } from "./markdown";
 import { isDarkTheme, watchTheme } from "./theme";
@@ -100,10 +96,15 @@ const syncDarkTheme = ViewPlugin.fromClass(
 const editorTheme = EditorView.theme({
   "&": { minHeight: "12rem" },
   "&.cm-focused": { outline: "none" },
+  ".cm-scroller": { fontFamily: "inherit" },
   ".cm-content": {
-    fontFamily: "inherit",
     padding: "1rem 0",
     caretColor: "var(--fg)",
+  },
+  ".cm-lineWrapping": {
+    wordBreak: "normal",
+    overflowWrap: "normal",
+    minWidth: "0",
   },
   ".cm-cursor, .cm-dropCursor": { borderLeftColor: "var(--fg)" },
   ".cm-selectionBackground": { backgroundColor: "var(--selection-bg)" },
@@ -179,7 +180,9 @@ export function mountEditor(
       doc,
       extensions: [
         editability.of([]),
-        darkTheme.of(EditorView.darkTheme.of(isDarkTheme(parent.ownerDocument))),
+        darkTheme.of(
+          EditorView.darkTheme.of(isDarkTheme(parent.ownerDocument)),
+        ),
         syncDarkTheme,
         EditorState.lineSeparator.of("\n"),
         EditorView.updateListener.of((update) => {

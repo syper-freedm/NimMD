@@ -1177,3 +1177,43 @@ fn markdown_code_limit_matches_model_on_random_documents() {
     }
     assert!(seen[0] > 5 && seen[1] > 5, "{seen:?}");
 }
+
+#[test]
+fn nimmd_css_uses_full_width_and_word_wrapping_by_spaces() {
+    let block = |selector: &str| -> &str {
+        let start = NIMMD_CSS
+            .split_once(&format!("{selector} {{"))
+            .unwrap_or_else(|| panic!("не найден селектор {selector}"))
+            .1;
+        start
+            .split_once('}')
+            .unwrap_or_else(|| panic!("не закрыт блок {selector}"))
+            .0
+    };
+
+    let main_block = block(".nimmd");
+    assert!(!main_block.contains("max-width:"), "{main_block}");
+    assert!(
+        !main_block.contains("overflow-wrap: break-word"),
+        "{main_block}"
+    );
+    assert!(
+        main_block.contains("overflow-wrap: normal;"),
+        "{main_block}"
+    );
+    assert!(main_block.contains("word-break: normal;"), "{main_block}");
+
+    let table_block = block("table");
+    assert!(table_block.contains("max-width: 100%;"), "{table_block}");
+    assert!(
+        table_block.contains("white-space: normal;"),
+        "{table_block}"
+    );
+
+    let cell_block = block("th,\ntd");
+    assert!(
+        cell_block.contains("overflow-wrap: normal;"),
+        "{cell_block}"
+    );
+    assert!(cell_block.contains("word-break: normal;"), "{cell_block}");
+}

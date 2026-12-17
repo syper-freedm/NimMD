@@ -383,3 +383,37 @@ test("синхронизирует тёмную тему редактора, с�
   const forced = open("Принудительно тёмная");
   expect(forced.state.facet(EditorView.darkTheme)).toBe(true);
 });
+
+test("наследует системный шрифт от body через .cm-scroller", () => {
+  const previousFontFamily = document.body.style.fontFamily;
+  document.body.style.fontFamily = "-apple-system, sans-serif";
+  try {
+    const editor = open("Строка текста");
+    const styles = [...document.head.querySelectorAll("style")]
+      .map((style) => style.textContent)
+      .join("\n");
+    expect(styles).toMatch(/\.cm-scroller\s*\{[^}]*font-family:\s*inherit/);
+    expect(getComputedStyle(editor.scrollDOM).fontFamily).toBe(
+      "-apple-system, sans-serif",
+    );
+    expect(getComputedStyle(editor.contentDOM).fontFamily).toBe(
+      "-apple-system, sans-serif",
+    );
+  } finally {
+    document.body.style.fontFamily = previousFontFamily;
+  }
+});
+
+test("переносит строки по пробелам без разрыва слов в .cm-lineWrapping", () => {
+  const editor = open("Длинное слово без разрыва");
+  const styles = [...document.head.querySelectorAll("style")]
+    .map((style) => style.textContent)
+    .join("\n");
+  expect(styles).toMatch(
+    /\.cm-lineWrapping\s*\{[^}]*word-break:\s*normal[^}]*overflow-wrap:\s*normal/,
+  );
+  const computed = getComputedStyle(editor.contentDOM);
+  expect(editor.contentDOM.classList.contains("cm-lineWrapping")).toBe(true);
+  expect(computed.wordBreak).toBe("normal");
+  expect(computed.overflowWrap).toBe("normal");
+});

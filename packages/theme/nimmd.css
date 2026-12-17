@@ -59,10 +59,10 @@ body {
 }
 
 .nimmd {
-  max-width: 46rem;
-  margin: 0 auto;
+  box-sizing: border-box;
   padding: 2rem 1rem;
-  overflow-wrap: break-word;
+  overflow-wrap: normal;
+  word-break: normal;
 }
 
 a {
@@ -118,12 +118,16 @@ blockquote {
 table {
   border-collapse: collapse;
   display: block;
+  max-width: 100%;
   overflow: auto;
+  white-space: normal;
 }
 th,
 td {
   border: 1px solid var(--border);
   padding: 0.4em 0.8em;
+  overflow-wrap: normal;
+  word-break: normal;
 }
 tr:nth-child(2n) {
   background: var(--bg-subtle);

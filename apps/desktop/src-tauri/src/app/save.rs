@@ -1,5 +1,6 @@
 use std::{
     borrow::Cow,
+    ffi::OsStr,
     fs::{self, File, Metadata, Permissions},
     io::{self, Read, Write},
     os::unix::fs::{MetadataExt, PermissionsExt},
@@ -75,9 +76,10 @@ pub(super) fn save_canonical(
         format.unwrap_or_else(|| SourceFormat::detect(old_text)),
     );
     let revision = revision(encoded.as_bytes());
+    let suffix = format!(".{}", recovery_extension(target));
     let mut pending = tempfile::Builder::new()
         .prefix(".nimmd-recovery-")
-        .suffix(".md")
+        .suffix(&suffix)
         .tempfile_in(directory)?;
     clear_inherited_acl(pending.as_file())?;
     pending.write_all(encoded.as_bytes())?;
@@ -125,6 +127,13 @@ fn encode(source: &str, format: SourceFormat) -> Cow<'_, str> {
     } else {
         source
     }
+}
+
+pub(super) fn recovery_extension(path: &Path) -> &str {
+    path.extension()
+        .and_then(OsStr::to_str)
+        .filter(|ext| !ext.is_empty() && ext.len() <= 16 && !ext.contains(['/', '\\', '\0']))
+        .unwrap_or("md")
 }
 
 fn read_bytes(original: &File) -> io::Result<Vec<u8>> {

@@ -1,4 +1,9 @@
-import { StateEffect, type Range, type Text } from "@codemirror/state";
+import {
+  StateEffect,
+  type ChangeDesc,
+  type Range,
+  type Text,
+} from "@codemirror/state";
 import {
   Decoration,
   ViewPlugin,
@@ -39,7 +44,7 @@ function highlightHead(doc: Text): string {
 export function dataHighlight(kind: DataHighlightKind) {
   return ViewPlugin.fromClass(
     class {
-      decorations: DecorationSet;
+      decorations: DecorationSet = Decoration.none;
       private cachedCode: string | undefined;
       private cachedSpans: Span[] | undefined;
       private pendingCode: string | undefined;
@@ -58,7 +63,9 @@ export function dataHighlight(kind: DataHighlightKind) {
             transaction.effects.some((effect) => effect.is(repaint)),
           )
         ) {
-          this.decorations = this.build();
+          this.decorations = this.build(
+            update.docChanged ? update.changes : undefined,
+          );
         }
       }
 
@@ -66,7 +73,7 @@ export function dataHighlight(kind: DataHighlightKind) {
         this.destroyed = true;
       }
 
-      private build(): DecorationSet {
+      private build(changes?: ChangeDesc): DecorationSet {
         const { state, viewport } = this.view;
         const code = highlightHead(state.doc);
         this.latestCode = code;
@@ -76,7 +83,12 @@ export function dataHighlight(kind: DataHighlightKind) {
           this.pendingCode = undefined;
           return Decoration.none;
         }
-        const spans = this.load(code);
+        if (this.cachedCode !== code) {
+          this.requestHighlight(code);
+          // Сохраняем прежнюю разметку со сдвигом до прихода нового ответа IPC.
+          return changes ? this.decorations.map(changes) : this.decorations;
+        }
+        const spans = this.cachedSpans ?? [];
         if (!spans.length || viewport.from >= code.length)
           return Decoration.none;
 
@@ -88,30 +100,29 @@ export function dataHighlight(kind: DataHighlightKind) {
           const start = Math.max(span.start, viewport.from);
           const end = Math.min(span.end, maxEnd);
           if (start < end && span.class) {
-            ranges.push(Decoration.mark({ class: span.class }).range(start, end));
+            ranges.push(
+              Decoration.mark({ class: span.class }).range(start, end),
+            );
           }
         }
         return Decoration.set(ranges, true);
       }
 
-      private load(code: string): Span[] {
-        if (this.cachedCode === code) return this.cachedSpans ?? [];
-        if (this.pendingCode !== code) {
-          this.pendingCode = code;
-          void Promise.resolve()
-            .then(() => invoke<Span[]>("highlight", { lang: kind, code }))
-            .then((spans) => {
-              if (this.pendingCode === code) this.pendingCode = undefined;
-              if (this.destroyed || this.latestCode !== code) return;
-              this.cachedCode = code;
-              this.cachedSpans = spans;
-              this.view.dispatch({ effects: repaint.of(null) });
-            })
-            .catch(() => {
-              if (this.pendingCode === code) this.pendingCode = undefined;
-            });
-        }
-        return [];
+      private requestHighlight(code: string): void {
+        if (this.pendingCode === code) return;
+        this.pendingCode = code;
+        void Promise.resolve()
+          .then(() => invoke<Span[]>("highlight", { lang: kind, code }))
+          .then((spans) => {
+            if (this.pendingCode === code) this.pendingCode = undefined;
+            if (this.destroyed || this.latestCode !== code) return;
+            this.cachedCode = code;
+            this.cachedSpans = spans;
+            this.view.dispatch({ effects: repaint.of(null) });
+          })
+          .catch(() => {
+            if (this.pendingCode === code) this.pendingCode = undefined;
+          });
       }
     },
     { decorations: (plugin) => plugin.decorations },
