@@ -16,7 +16,12 @@ import {
 } from "@codemirror/view";
 import { blockPreview } from "./block-preview";
 import { codePreview } from "./code-preview";
-import { editorText, normalizeCrlf } from "./editor-file";
+import { dataHighlight } from "./data-highlight";
+import {
+  editorText,
+  normalizeCrlf,
+  type FileKind,
+} from "./editor-file";
 import { editorLinks, inlineDecorations } from "./inline-preview";
 import { markdownLanguage } from "./markdown";
 import { isDarkTheme, watchTheme } from "./theme";
@@ -108,20 +113,66 @@ const editorTheme = EditorView.theme({
   ".cm-line": { padding: "0" },
 });
 
+const editorLabels: Readonly<Record<FileKind, string>> = {
+  markdown: "Исходный текст Markdown",
+  toml: "Исходный текст TOML",
+  yaml: "Исходный текст YAML",
+  json: "Исходный текст JSON",
+  csv: "Исходный текст CSV",
+  text: "Исходный текст",
+};
+
 export function mountEditor(
   parent: HTMLElement,
   source: string,
   {
+    kind = "markdown",
     windowLabel,
     onChange,
     onSave,
   }: {
+    kind?: FileKind;
     windowLabel?: string;
     onChange?: () => void;
     onSave?: () => void;
   } = {},
 ): EditorView {
   const doc = editorText(source);
+  const isMarkdown = kind === "markdown";
+  const saveKey = {
+    key: "Mod-s",
+    run() {
+      if (!onSave) return false;
+      onSave();
+      return true;
+    },
+  };
+  const modeExtensions = isMarkdown
+    ? [
+        markdownLanguage(doc),
+        previewEnabled,
+        blockPreview(windowLabel, (state) => state.field(previewEnabled)),
+        codePreview((state) => state.field(previewEnabled)),
+        livePreview,
+        editorLinks,
+        keymap.of([
+          saveKey,
+          {
+            key: "Mod-/",
+            run(view) {
+              view.dispatch({ effects: togglePreview.of(null) });
+              return true;
+            },
+          },
+          ...defaultKeymap.filter((binding) => binding.key !== "Mod-/"),
+          ...historyKeymap,
+        ]),
+      ]
+    : [
+        ...(kind === "text" ? [] : [dataHighlight(kind)]),
+        keymap.of([saveKey, ...defaultKeymap, ...historyKeymap]),
+      ];
+
   return new EditorView({
     parent,
     state: EditorState.create({
@@ -135,37 +186,14 @@ export function mountEditor(
           if (update.docChanged) onChange?.();
         }),
         EditorView.clipboardInputFilter.of(normalizeCrlf),
+        EditorView.editorAttributes.of({ "data-kind": kind }),
         EditorView.contentAttributes.of({
-          "aria-label": "Исходный текст Markdown",
+          "aria-label": editorLabels[kind],
         }),
         EditorView.lineWrapping,
-        markdownLanguage(doc),
         history(),
-        previewEnabled,
-        blockPreview(windowLabel, (state) => state.field(previewEnabled)),
-        codePreview((state) => state.field(previewEnabled)),
-        livePreview,
-        editorLinks,
         editorTheme,
-        keymap.of([
-          {
-            key: "Mod-s",
-            run() {
-              if (!onSave) return false;
-              onSave();
-              return true;
-            },
-          },
-          {
-            key: "Mod-/",
-            run(view) {
-              view.dispatch({ effects: togglePreview.of(null) });
-              return true;
-            },
-          },
-          ...defaultKeymap.filter((binding) => binding.key !== "Mod-/"),
-          ...historyKeymap,
-        ]),
+        ...modeExtensions,
       ],
     }),
   });

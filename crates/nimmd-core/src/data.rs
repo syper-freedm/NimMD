@@ -32,7 +32,7 @@ impl FileKind {
             "md" | "markdown" | "mdown" | "mkd" => Self::Markdown,
             "toml" => Self::Toml,
             "yaml" | "yml" => Self::Yaml,
-            "json" => Self::Json,
+            "json" | "jsonc" | "jsonl" | "ndjson" | "geojson" => Self::Json,
             "csv" => Self::Csv,
             "txt" => Self::Text,
             _ => return None,

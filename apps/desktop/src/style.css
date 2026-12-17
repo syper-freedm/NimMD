@@ -170,3 +170,8 @@
   margin: 0;
   padding: 0 0.75em;
 }
+
+.cm-editor[data-kind]:not([data-kind="markdown"]) .cm-scroller {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.875em;
+}

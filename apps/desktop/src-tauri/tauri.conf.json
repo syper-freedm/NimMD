@@ -59,31 +59,35 @@
         "contentTypes": ["public.toml", "io.github.syper-freedm.nimmd.toml"],
         "name": "TOML",
         "mimeType": "application/toml",
-        "role": "Viewer"
+        "role": "Editor"
       },
       {
         "ext": ["yaml", "yml"],
         "name": "YAML",
         "mimeType": "application/yaml",
-        "role": "Viewer"
+        "role": "Editor"
       },
       {
-        "ext": ["json"],
+        "ext": ["json", "jsonc", "jsonl", "ndjson", "geojson"],
+        "contentTypes": [
+          "public.json",
+          "io.github.syper-freedm.nimmd.json-extended"
+        ],
         "name": "JSON",
         "mimeType": "application/json",
-        "role": "Viewer"
+        "role": "Editor"
       },
       {
         "ext": ["csv"],
         "name": "CSV",
         "mimeType": "text/csv",
-        "role": "Viewer"
+        "role": "Editor"
       },
       {
         "ext": ["txt"],
         "name": "Текст",
         "mimeType": "text/plain",
-        "role": "Viewer"
+        "role": "Editor"
       }
     ]
   }

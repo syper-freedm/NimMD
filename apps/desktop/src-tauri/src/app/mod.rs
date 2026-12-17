@@ -123,9 +123,15 @@ struct RenderedView {
 
 #[tauri::command]
 async fn highlight(lang: String, code: String) -> Result<Vec<nimmd_core::Span>, String> {
-    tauri::async_runtime::spawn_blocking(move || nimmd_core::highlight(&lang, &code))
-        .await
-        .map_err(|error| error.to_string())
+    tauri::async_runtime::spawn_blocking(move || {
+        if lang == "csv" {
+            nimmd_core::highlight_csv(&code)
+        } else {
+            nimmd_core::highlight(&lang, &code)
+        }
+    })
+    .await
+    .map_err(|error| error.to_string())
 }
 
 fn external_url(input: &str) -> Option<Url> {

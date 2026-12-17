@@ -83,7 +83,7 @@ final class PreviewViewController: NSViewController, QLPreviewingController, WKN
     switch url.pathExtension.lowercased() {
     case "toml": options.kind = UInt8(NIMMD_KIND_TOML)
     case "yaml", "yml": options.kind = UInt8(NIMMD_KIND_YAML)
-    case "json": options.kind = UInt8(NIMMD_KIND_JSON)
+    case "json", "jsonc", "jsonl", "ndjson", "geojson": options.kind = UInt8(NIMMD_KIND_JSON)
     case "csv": options.kind = UInt8(NIMMD_KIND_CSV)
     default: break
     }

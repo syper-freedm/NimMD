@@ -1,7 +1,7 @@
 use std::fmt::Write;
 
 use nimmd_core::csv::detect_delimiter;
-use nimmd_core::{FileKind, RenderOptions, render};
+use nimmd_core::{FileKind, HIGHLIGHT_LIMIT, RenderOptions, Span, highlight_csv, render};
 
 const DELIMITERS: [u8; 4] = *b",;\t|";
 
@@ -252,4 +252,62 @@ fn random_tables_detect_their_delimiter() {
         assert_eq!(char::from(detect_delimiter(&src)), delim, "{src:?}");
         assert_eq!(rendered_pre(&src), reference_colored(&src), "{src:?}");
     }
+}
+
+#[test]
+fn highlight_csv_spans_cover_utf16_columns_and_delimiters() {
+    assert_eq!(highlight_csv(""), Vec::new());
+
+    let src = "имя;\u{1F600};\"a;b\"\n1;;3\n";
+    let spans = highlight_csv(src);
+    let utf16: Vec<u16> = src.encode_utf16().collect();
+    let slice = |s: &Span| {
+        String::from_utf16(
+            &utf16[usize::try_from(s.start).unwrap()..usize::try_from(s.end).unwrap()],
+        )
+        .unwrap()
+    };
+    let extracted: Vec<(String, &str)> =
+        spans.iter().map(|s| (slice(s), s.class.as_str())).collect();
+    assert_eq!(
+        extracted,
+        vec![
+            ("имя".to_owned(), "c0"),
+            (";".to_owned(), "d"),
+            ("\u{1F600}".to_owned(), "c1"),
+            (";".to_owned(), "d"),
+            ("\"a;b\"".to_owned(), "c2"),
+            ("1".to_owned(), "c0"),
+            (";".to_owned(), "d"),
+            (";".to_owned(), "d"),
+            ("3".to_owned(), "c2"),
+        ]
+    );
+
+    let wide = "a,b,c,d,e,f,g,h,i\n";
+    let wide_spans = highlight_csv(wide);
+    let classes: Vec<&str> = wide_spans.iter().map(|s| s.class.as_str()).collect();
+    assert_eq!(
+        classes,
+        [
+            "c0", "d", "c1", "d", "c2", "d", "c3", "d", "c4", "d", "c5", "d", "c6", "d", "c7", "d",
+            "c0"
+        ]
+    );
+    assert_eq!(highlight_csv("a\tb\n1\t2\n")[1].class, "d");
+    assert_eq!(highlight_csv("a|b\n1|2\n")[1].class, "d");
+}
+
+#[test]
+fn highlight_csv_stops_at_highlight_limit() {
+    let row = "a,b,c\n";
+    let count = HIGHLIGHT_LIMIT / row.len() + 20;
+    let src = row.repeat(count);
+    let spans = highlight_csv(&src);
+    let last = spans.last().expect("должен быть хотя бы один спан").end;
+    assert!(last <= u32::try_from(HIGHLIGHT_LIMIT).unwrap(), "{last}");
+    assert_eq!(
+        last,
+        u32::try_from((HIGHLIGHT_LIMIT / row.len()) * row.len() - 1).unwrap()
+    );
 }

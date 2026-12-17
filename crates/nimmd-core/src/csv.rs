@@ -4,6 +4,7 @@
 
 use std::fmt::Write;
 
+use crate::highlight::{HIGHLIGHT_LIMIT, Span, split_head};
 use crate::render::push_escaped;
 
 /// Кандидаты в разделители в порядке предпочтения при равенстве.
@@ -71,6 +72,52 @@ pub(crate) fn push_colored(out: &mut String, src: &str) {
             }
         }
     }
+}
+
+/// Спаны раскраски столбцов CSV для редактора (`c0`…`c7` и разделитель `d`).
+///
+/// Тотальна: подсвечивается голова не длиннее [`HIGHLIGHT_LIMIT`] (до последнего `\n` в пределе),
+/// смещения возвращаются в единицах UTF-16 от начала входа.
+pub fn highlight_csv(src: &str) -> Vec<Span> {
+    let head = split_head(src, HIGHLIGHT_LIMIT).0;
+    let delim = detect_delimiter(head);
+    let mut spans = Vec::new();
+    let mut column = 0usize;
+    let mut offset = 0u32;
+    for token in Tokens::new(head, delim) {
+        match token {
+            Token::Field("") => {}
+            Token::Field(field) => {
+                let len = u32::try_from(field.encode_utf16().count()).unwrap_or(u32::MAX);
+                let end = offset.saturating_add(len);
+                if end > offset {
+                    spans.push(Span {
+                        start: offset,
+                        end,
+                        class: format!("c{}", column % 8),
+                    });
+                }
+                offset = end;
+            }
+            Token::Delimiter => {
+                column += 1;
+                let end = offset.saturating_add(1);
+                if end > offset {
+                    spans.push(Span {
+                        start: offset,
+                        end,
+                        class: "d".to_owned(),
+                    });
+                }
+                offset = end;
+            }
+            Token::Newline => {
+                column = 0;
+                offset = offset.saturating_add(1);
+            }
+        }
+    }
+    spans
 }
 
 enum Token<'a> {

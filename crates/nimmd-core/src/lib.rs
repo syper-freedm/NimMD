@@ -12,6 +12,7 @@ pub mod profile;
 mod render;
 pub mod text;
 
+pub use csv::highlight_csv;
 pub use data::FileKind;
 pub use detect::detect;
 pub use document::{AssetMode, RenderOptions, Rendered, Theme, render};

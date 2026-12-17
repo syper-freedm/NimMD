@@ -38,6 +38,7 @@ enum ReadOnlyReason {
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct EditorDocument {
+    pub(super) kind: FileKind,
     pub(super) body: String,
     pub(super) source: Option<String>,
     revision: Option<String>,
@@ -161,10 +162,17 @@ impl DocumentFile {
             }
         }
 
+        let kind = self
+            .path
+            .extension()
+            .and_then(OsStr::to_str)
+            .and_then(FileKind::from_extension)
+            .unwrap_or_default();
         let (source, not_utf8) = text::decode_lossy(&bytes);
         if include_source && (too_large || not_utf8) {
             let text = text::strip_bom(&source).1;
             return Ok(EditorDocument {
+                kind,
                 body: String::new(),
                 source: None,
                 revision: (!too_large).then(|| revision(&bytes)),
@@ -181,12 +189,6 @@ impl DocumentFile {
                 ),
             });
         }
-        let kind = self
-            .path
-            .extension()
-            .and_then(OsStr::to_str)
-            .and_then(FileKind::from_extension)
-            .unwrap_or_default();
         let options = RenderOptions {
             theme: Theme::Auto,
             remote_images: false,
@@ -206,6 +208,7 @@ impl DocumentFile {
         let source = include_source.then(|| text::strip_bom(&source).1.to_owned());
         let revision = include_source.then(|| revision(&bytes));
         Ok(EditorDocument {
+            kind,
             revision,
             format,
             read_only_reason: None,
@@ -466,5 +469,38 @@ mod tests {
         )
         .body;
         assert_eq!(bound.render().unwrap(), expected);
+    }
+
+    #[test]
+    fn editor_document_reports_file_kind_including_readonly_branches() {
+        let folder = tempfile::tempdir().unwrap();
+        for (name, expected_kind) in [
+            ("note.md", FileKind::Markdown),
+            ("Cargo.toml", FileKind::Toml),
+            ("config.yaml", FileKind::Yaml),
+            ("config.yml", FileKind::Yaml),
+            ("data.json", FileKind::Json),
+            ("settings.jsonc", FileKind::Json),
+            ("events.jsonl", FileKind::Json),
+            ("rows.csv", FileKind::Csv),
+            ("plain.txt", FileKind::Text),
+        ] {
+            let path = folder.path().join(name);
+            std::fs::write(&path, "x: 1\n").unwrap();
+            let doc = bind(&path).editor_document().unwrap();
+            assert_eq!(doc.kind, expected_kind, "{name}");
+        }
+
+        let bad_utf8 = folder.path().join("broken.jsonc");
+        std::fs::write(&bad_utf8, b"{\xff}").unwrap();
+        let doc = bind(&bad_utf8).editor_document().unwrap();
+        assert_eq!(doc.kind, FileKind::Json);
+        assert_eq!(doc.read_only_reason, Some(ReadOnlyReason::NotUtf8));
+
+        let large = folder.path().join("big.toml");
+        std::fs::write(&large, "a".repeat(text::MAX_BYTES + 1)).unwrap();
+        let doc = bind(&large).editor_document().unwrap();
+        assert_eq!(doc.kind, FileKind::Toml);
+        assert_eq!(doc.read_only_reason, Some(ReadOnlyReason::TooLarge));
     }
 }
