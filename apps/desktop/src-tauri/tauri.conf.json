@@ -71,6 +71,8 @@
         "ext": ["json", "jsonc", "jsonl", "ndjson", "geojson"],
         "contentTypes": [
           "public.json",
+          "public.geojson",
+          "public.ndjson",
           "io.github.syper-freedm.nimmd.json-extended"
         ],
         "name": "JSON",

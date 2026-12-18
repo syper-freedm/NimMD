@@ -37,8 +37,6 @@
 				<array>
 					<string>jsonc</string>
 					<string>jsonl</string>
-					<string>ndjson</string>
-					<string>geojson</string>
 				</array>
 			</dict>
 		</dict>
@@ -80,6 +78,40 @@
 				<string>toml</string>
 				<key>public.mime-type</key>
 				<string>application/toml</string>
+			</dict>
+		</dict>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>public.geojson</string>
+			<key>UTTypeDescription</key>
+			<string>GeoJSON</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.json</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<string>geojson</string>
+				<key>public.mime-type</key>
+				<string>application/geo+json</string>
+			</dict>
+		</dict>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>public.ndjson</string>
+			<key>UTTypeDescription</key>
+			<string>NDJSON</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.plain-text</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<string>ndjson</string>
+				<key>public.mime-type</key>
+				<string>application/x-ndjson</string>
 			</dict>
 		</dict>
 	</array>

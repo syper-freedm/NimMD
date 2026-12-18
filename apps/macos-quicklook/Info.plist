@@ -32,6 +32,8 @@
 				<string>public.toml</string>
 				<string>public.yaml</string>
 				<string>public.json</string>
+				<string>public.geojson</string>
+				<string>public.ndjson</string>
 				<string>io.github.syper-freedm.nimmd.json-extended</string>
 				<string>public.comma-separated-values-text</string>
 			</array>

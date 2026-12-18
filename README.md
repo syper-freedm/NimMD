@@ -253,20 +253,20 @@ pnpm -C apps/desktop tauri build --debug --no-bundle
 
 ## Основные команды
 
-| Команда | Назначение |
-| --- | --- |
-| `make help` | Показать все цели `Makefile` с описанием |
-| `make version` | Вывести текущую версию проекта из `Cargo.toml` |
-| `make test` | Тесты Rust (`cargo test --workspace`), скриптов (`scripts/*.test.mjs`) и frontend (Vitest) |
-| `make desktop-check` | `cargo check -p nimmd-desktop` и сборка frontend (`tsc` + `vite build`) |
-| `make quicklook-check` | Сборка `nimmd-ffi`, генерация заголовка и сборка `NimMDQuickLook.appex` |
-| `make lint` | Все проверки: `fmt-check`, `clippy`, `doc`, `semgrep`, `deny`, `vendor`, `npm-licenses`, `unused-deps`, `secrets`, `workflows`, `frontend-lint`, `agnix` |
-| `make bench` | Бенчмарк рендера ядра (`criterion`) |
-| `make bench-check` | Проверка порога производительности: 1 МиБ ≤ 100 мс × `NIMMD_BENCH_FACTOR` |
-| `make vendor` | Собрать бандлы KaTeX и Mermaid в `packages/vendor/dist` |
-| `make release` | Собрать подписанный релиз macOS (ключ из env или `SIGNING_KEY=/путь`) |
-| `make release-local` | Собрать релиз macOS локально с временным ключом |
-| `make release-tag` | Создать аннотированный тег `vX.Y.Z` из `Cargo.toml` и отправить в `origin` (опционально: `NOTES=`) |
+| Команда                | Назначение                                                                                                                                               |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `make help`            | Показать все цели `Makefile` с описанием                                                                                                                 |
+| `make version`         | Вывести текущую версию проекта из `Cargo.toml`                                                                                                           |
+| `make test`            | Тесты Rust (`cargo test --workspace`), скриптов (`scripts/*.test.mjs`) и frontend (Vitest)                                                               |
+| `make desktop-check`   | `cargo check -p nimmd-desktop` и сборка frontend (`tsc` + `vite build`)                                                                                  |
+| `make quicklook-check` | Сборка `nimmd-ffi`, генерация заголовка и сборка `NimMDQuickLook.appex`                                                                                  |
+| `make lint`            | Все проверки: `fmt-check`, `clippy`, `doc`, `semgrep`, `deny`, `vendor`, `npm-licenses`, `unused-deps`, `secrets`, `workflows`, `frontend-lint`, `agnix` |
+| `make bench`           | Бенчмарк рендера ядра (`criterion`)                                                                                                                      |
+| `make bench-check`     | Проверка порога производительности: 1 МиБ ≤ 100 мс × `NIMMD_BENCH_FACTOR`                                                                                |
+| `make vendor`          | Собрать бандлы KaTeX и Mermaid в `packages/vendor/dist`                                                                                                  |
+| `make release`         | Собрать подписанный релиз macOS (ключ из env или `SIGNING_KEY=/путь`)                                                                                    |
+| `make release-local`   | Собрать релиз macOS локально с временным ключом                                                                                                          |
+| `make release-tag`     | Создать аннотированный тег `vX.Y.Z` из `Cargo.toml` и отправить в `origin` (опционально: `NOTES=`)                                                       |
 
 ---
 
@@ -298,9 +298,13 @@ pnpm -C apps/desktop tauri build --debug --no-bundle
 - Поддерживаются просмотр и редактирование (сохранение по ⌘S) файлов
   Markdown (`.md`, `.markdown`, `.mdown`, `.mkd`), TOML (`.toml`), YAML
   (`.yaml`, `.yml`), JSON (`.json`, `.jsonc`, `.jsonl`, `.ndjson`, `.geojson`),
-  CSV (`.csv`) и текста (`.txt`). В Quick Look файлы Markdown, TOML, YAML,
-  JSON и CSV открываются с оформлением и подсветкой, для `.txt` сохраняется
-  системный предпросмотр. Неизвестное расширение обрабатывается как Markdown.
+  CSV (`.csv`) и текста (`.txt`). В Quick Look файлы Markdown, TOML, YAML и
+  JSON (включая `.jsonc`, `.jsonl`, `.ndjson`, `.geojson`) открываются с
+  оформлением и подсветкой, для `.txt` сохраняется системный предпросмотр, а
+  для `.csv` на новых версиях macOS встроенный системный Quick Look может
+  показывать таблицу вместо расширения NimMD (кнопка «Открыть в NimMD»
+  открывает файл с раскраской столбцов). Неизвестное расширение обрабатывается
+  как Markdown.
 - Сохранение в редакторе выполняется по ⌘S; при несохранённых изменениях в
   кнопке закрытия окна отображается точка, а при закрытии запрашивается
   подтверждение.

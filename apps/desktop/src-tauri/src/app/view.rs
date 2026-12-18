@@ -503,4 +503,47 @@ mod tests {
         assert_eq!(doc.kind, FileKind::Toml);
         assert_eq!(doc.read_only_reason, Some(ReadOnlyReason::TooLarge));
     }
+
+    #[test]
+    fn json_and_quicklook_utis_include_system_geojson_and_ndjson() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let tauri_conf = std::fs::read_to_string(root.join("tauri.conf.json")).unwrap();
+        let app_plist = std::fs::read_to_string(root.join("Info.plist")).unwrap();
+        let ql_plist =
+            std::fs::read_to_string(root.join("../../macos-quicklook/Info.plist")).unwrap();
+
+        for uti in [
+            "public.json",
+            "public.geojson",
+            "public.ndjson",
+            "io.github.syper-freedm.nimmd.json-extended",
+        ] {
+            assert!(
+                tauri_conf.contains(&format!("\"{uti}\"")),
+                "tauri.conf.json: {uti}"
+            );
+            assert!(
+                ql_plist.contains(&format!("<string>{uti}</string>")),
+                "QuickLook Info.plist: {uti}"
+            );
+        }
+        assert!(
+            !ql_plist.contains("<string>public.plain-text</string>"),
+            "Quick Look не должен перехватывать .txt"
+        );
+
+        let exported_json = app_plist
+            .split_once("io.github.syper-freedm.nimmd.json-extended")
+            .unwrap()
+            .1
+            .split_once("</dict>\n\t\t</dict>")
+            .unwrap()
+            .0;
+        assert!(exported_json.contains("<string>jsonc</string>"));
+        assert!(exported_json.contains("<string>jsonl</string>"));
+        assert!(!exported_json.contains("<string>geojson</string>"));
+        assert!(!exported_json.contains("<string>ndjson</string>"));
+        assert!(app_plist.contains("<string>public.geojson</string>"));
+        assert!(app_plist.contains("<string>public.ndjson</string>"));
+    }
 }
