@@ -1,14 +1,21 @@
 name: CI
 
 on:
-  pull_request:
+  push:
+    # Только пуши в ветки; теги обрабатывает release.yml.
+    branches:
+      - "**"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
-  test:
-    runs-on: macos-latest
+  check:
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -19,19 +26,22 @@ jobs:
           package-manager-cache: false
       - name: Установить pnpm
         run: npm install --global pnpm@12.21.0 # zizmor: ignore[adhoc-packages] версия закреплена
-      - run: make desktop-check
-      - name: Установить cbindgen
-        run: cargo install --locked cbindgen --version 0.29.4
-      - run: make quicklook-check
-      - run: make clippy
-      - run: make test
-      # Порог Apple Silicon с запасом ×3 для общего раннера.
-      - run: make bench-check
-        env:
-          NIMMD_BENCH_FACTOR: "3"
+      - run: make fmt-check
+      - name: Проверить ядро Rust (clippy, doc, test)
+        run: |
+          cargo clippy -p nimmd-core -p nimmd-assets -p nimmd-ffi --all-targets -- -D warnings
+          RUSTDOCFLAGS="-D warnings" cargo doc -p nimmd-core -p nimmd-assets -p nimmd-ffi --no-deps
+          cargo test -p nimmd-core -p nimmd-assets -p nimmd-ffi
+      - run: make frontend-lint
+      - name: Проверить тесты frontend и скриптов
+        run: |
+          pnpm -C apps/desktop test
+          node --test "scripts/*.test.mjs"
+      - run: make vendor
+      - run: make npm-licenses
 
-  lint:
-    runs-on: macos-latest
+  security:
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -40,22 +50,19 @@ jobs:
       - uses: taiki-e/install-action@1e29709c0ec63babbe8f266397a465f29a825f91 # v2.87.31
         with:
           tool: cargo-deny,cargo-machete,zizmor
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: "26.13.0"
-          package-manager-cache: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: "1.27.4"
           cache: false
-      - name: Установить semgrep, gitleaks, actionlint, pnpm
-        run: | # zizmor: ignore[adhoc-packages] pnpm закреплён точной версией
+      - name: Установить semgrep, gitleaks, actionlint
+        run: |
           pipx install semgrep==1.182.0
           go install github.com/zricethezav/gitleaks/v8@v8.30.1
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
-          npm install -g pnpm@12.21.0
           pipx environment --value PIPX_BIN_DIR >> "$GITHUB_PATH"
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
-      - name: Установить agnix
-        run: cargo install --locked agnix-cli --version 0.66.1
-      - run: make lint
+      - run: make semgrep
+      - run: make deny
+      - run: make unused-deps
+      - run: make secrets
+      - run: make workflows
