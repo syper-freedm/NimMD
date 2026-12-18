@@ -33,7 +33,7 @@ cargo fmt --all
 
 `make lint` требует установленных `semgrep`, `cargo-deny`, `cargo-machete`, `gitleaks`,
 `actionlint`, `zizmor`, `pnpm`, `agnix` и сети (`vendor` ставит пакеты из npm, `deny` качает базу RustSec).
-В CI проверка приложения, тесты, бенчмарк и линтеры запускаются на macOS.
+В CI на push в ветки запускаются лёгкие проверки на Ubuntu (ядро Rust, frontend, скрипты, безопасность); macOS-проверки и бенчмарк выполняются локально и в Tart ВМ, а сборка выпуска macOS — в `release.yml`.
 
 ### Тестирование в виртуальной машине
 
@@ -68,12 +68,12 @@ cargo fmt --all
 - Ключ `markdown:` во frontmatter побеждает эвристику детектора диалекта.
 - HTML-фрагмент не зависит от `Profile`: от профиля зависят только подключаемые скрипты и
   поле `Rendered.profile`, поэтому ошибка детектора не портит отображение.
-- Порог: рендер файла 1 МБ ≤ 100 мс на Apple Silicon: `make bench-check` (тест `crates/nimmd-core/tests/perf.rs`,
-  в CI на macOS с `NIMMD_BENCH_FACTOR=3`), замеры — `make bench` (criterion).
+- Порог: рендер файла 1 МБ ≤ 100 мс на Apple Silicon: `make bench-check` (тест `crates/nimmd-core/tests/perf.rs`), замеры — `make bench` (criterion).
 
 ## Соглашения
 
 - Тексты, комментарии, doc-комментарии, сообщения коммитов — на русском (идентификаторы — нет).
+- В проекте один разработчик, работа ведётся без PR (напрямую в ветках и `main`); CI работает по `push`, а не по `pull_request`.
 - Коммиты: `feat(#N): …`, `chore(#N): …`, где `#N` — issue в `syper-freedm/NimMD`.
 - Тесты ядра — интеграционные, в `crates/nimmd-core/tests/<модуль>.rs`.
 - Rust 2024 edition, stable toolchain, MSRV 1.85.
