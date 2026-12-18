@@ -2,6 +2,9 @@ name: CI
 
 on:
   push:
+    # Только пуши в ветки; теги игнорируются и не запускают дублирующий CI параллельно с release.yml.
+    branches:
+      - "**"
   workflow_dispatch:
 
 permissions:
