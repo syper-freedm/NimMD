@@ -1,6 +1,11 @@
 import WebKit
 
-func testQuickLookCspAndIsolation(webView: WKWebView, configuration: WKWebViewConfiguration, prefs: WKPreferences, pageURL: URL) {
+func testQuickLookCspAndIsolation(
+  webView: WKWebView,
+  configuration: WKWebViewConfiguration,
+  prefs: WKPreferences,
+  pageURL: URL
+) {
   // ruleid: nimmd-quicklook-csp-weak
   let s1 = "default-src 'none'; script-src 'unsafe-inline'"
   // ruleid: nimmd-quicklook-csp-weak
@@ -36,9 +41,15 @@ func testQuickLookCspAndIsolation(webView: WKWebView, configuration: WKWebViewCo
   configuration.setValue(true, forKey: "allowUniversalAccessFromFileURLs")
 
   // ok: nimmd-quicklook-csp-weak
-  let okPolicy = "default-src 'none'; script-src nimmd-preview://bundle 'sha256-abc'; style-src nimmd-preview://bundle 'unsafe-inline'; font-src nimmd-preview://bundle; img-src nimmd-asset: data:; base-uri 'none'; form-action 'none'"
+  let okPolicy = """
+    default-src 'none'; script-src nimmd-preview://bundle 'sha256-abc';
+    style-src nimmd-preview://bundle 'unsafe-inline'; font-src nimmd-preview://bundle;
+    img-src nimmd-asset: data:; base-uri 'none'; form-action 'none'
+    """
   // ok: nimmd-quicklook-csp-weak
-  let okRule = #"{"trigger":{"url-filter":"^nimmd-preview://"},"action":{"type":"ignore-previous-rules"}}"#
+  let okRule = #"""
+    {"trigger":{"url-filter":"^nimmd-preview://"},"action":{"type":"ignore-previous-rules"}}
+    """#
   // ok: nimmd-quicklook-csp-weak
   configuration.websiteDataStore = .nonPersistent()
   // ok: nimmd-quicklook-csp-weak
