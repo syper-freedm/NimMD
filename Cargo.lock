@@ -2590,7 +2590,7 @@ checksum = "650eef8c711430f1a879fdd01d4745a7deea475becfb90269c06775983bbf086"
 
 [[package]]
 name = "nimmd-assets"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "libc",
  "rustix 1.1.6",
@@ -2598,7 +2598,7 @@ dependencies = [
 
 [[package]]
 name = "nimmd-core"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "comrak",
  "criterion",
@@ -2611,7 +2611,7 @@ dependencies = [
 
 [[package]]
 name = "nimmd-desktop"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "base64 0.23.1",
  "block2",
@@ -2639,7 +2639,7 @@ dependencies = [
 
 [[package]]
 name = "nimmd-ffi"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "nimmd-assets",
  "nimmd-core",
