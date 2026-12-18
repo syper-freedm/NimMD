@@ -164,9 +164,9 @@ impl DocumentFile {
 
         let kind = self
             .path
-            .extension()
+            .file_name()
             .and_then(OsStr::to_str)
-            .and_then(FileKind::from_extension)
+            .and_then(FileKind::from_file_name)
             .unwrap_or_default();
         let (source, not_utf8) = text::decode_lossy(&bytes);
         if include_source && (too_large || not_utf8) {
@@ -483,6 +483,12 @@ mod tests {
             ("settings.jsonc", FileKind::Json),
             ("events.jsonl", FileKind::Json),
             ("rows.csv", FileKind::Csv),
+            ("Makefile", FileKind::Makefile),
+            ("GNUmakefile", FileKind::Makefile),
+            ("rules.mk", FileKind::Makefile),
+            ("Justfile", FileKind::Justfile),
+            (".justfile", FileKind::Justfile),
+            ("tasks.just", FileKind::Justfile),
             ("plain.txt", FileKind::Text),
         ] {
             let path = folder.path().join(name);
@@ -545,5 +551,10 @@ mod tests {
         assert!(!exported_json.contains("<string>ndjson</string>"));
         assert!(app_plist.contains("<string>public.geojson</string>"));
         assert!(app_plist.contains("<string>public.ndjson</string>"));
+        assert!(tauri_conf.contains("\"public.make-source\""));
+        assert!(tauri_conf.contains("\"io.github.syper-freedm.nimmd.just\""));
+        assert!(app_plist.contains("<string>io.github.syper-freedm.nimmd.just</string>"));
+        assert!(ql_plist.contains("<string>public.make-source</string>"));
+        assert!(ql_plist.contains("<string>io.github.syper-freedm.nimmd.just</string>"));
     }
 }

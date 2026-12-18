@@ -2,9 +2,10 @@ use std::ffi::CString;
 use std::{fs, ptr, slice};
 
 use super::{
-    NIMMD_KIND_JSON, NIMMD_THEME_DARK, NimmdBuffer, NimmdRenderOptions, nimmd_asset_budget_free,
-    nimmd_asset_budget_open, nimmd_buffer_free, nimmd_read_asset, nimmd_read_asset_with_type,
-    nimmd_render_html, nimmd_render_options_v1_default, render_boundary, render_on_worker,
+    NIMMD_KIND_JSON, NIMMD_KIND_JUSTFILE, NIMMD_KIND_MAKEFILE, NIMMD_THEME_DARK, NimmdBuffer,
+    NimmdRenderOptions, nimmd_asset_budget_free, nimmd_asset_budget_open, nimmd_buffer_free,
+    nimmd_read_asset, nimmd_read_asset_with_type, nimmd_render_html,
+    nimmd_render_options_v1_default, render_boundary, render_on_worker,
 };
 
 fn take_buffer(buffer: NimmdBuffer) -> Vec<u8> {
@@ -46,6 +47,18 @@ fn renders_named_data_format_in_selected_theme() {
     let html = render(br#"{"test":true}"#, &options);
     assert!(html.contains("data-theme=\"dark\""));
     assert!(html.contains("data-kind=\"json\""));
+
+    for (kind, name, src) in [
+        (NIMMD_KIND_MAKEFILE, "makefile", &b"all:\n\techo ok\n"[..]),
+        (NIMMD_KIND_JUSTFILE, "justfile", &b"build:\n\techo ok\n"[..]),
+    ] {
+        let options = NimmdRenderOptions {
+            kind,
+            ..nimmd_render_options_v1_default()
+        };
+        let html = render(src, &options);
+        assert!(html.contains(&format!("data-kind=\"{name}\"")), "{name}");
+    }
 }
 
 #[test]

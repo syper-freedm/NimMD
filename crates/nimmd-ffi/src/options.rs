@@ -41,6 +41,10 @@ pub const NIMMD_KIND_JSON: u8 = 3;
 pub const NIMMD_KIND_CSV: u8 = 4;
 /// Обычный текст.
 pub const NIMMD_KIND_TEXT: u8 = 5;
+/// Makefile.
+pub const NIMMD_KIND_MAKEFILE: u8 = 6;
+/// Justfile.
+pub const NIMMD_KIND_JUSTFILE: u8 = 7;
 
 /// Диалект `CommonMark`.
 pub const NIMMD_DIALECT_COMMONMARK: u8 = 0;
@@ -171,6 +175,8 @@ pub(crate) unsafe fn read(options: *const NimmdRenderOptions) -> Option<RenderOp
         NIMMD_KIND_JSON => FileKind::Json,
         NIMMD_KIND_CSV => FileKind::Csv,
         NIMMD_KIND_TEXT => FileKind::Text,
+        NIMMD_KIND_MAKEFILE => FileKind::Makefile,
+        NIMMD_KIND_JUSTFILE => FileKind::Justfile,
         _ => return None,
     };
     // SAFETY: ненулевой указатель профиля по контракту действителен до возврата.

@@ -17,7 +17,7 @@ use syntect::util::LinesWithEndings;
 
 use crate::text::truncate_at_char_boundary;
 
-/// Предел подсветки файла TOML/YAML/JSON и спанов [`highlight`] в байтах; дальше — текст без подсветки.
+/// Предел подсветки файла TOML/YAML/JSON/Makefile/Justfile и спанов [`highlight`] в байтах; дальше — текст без подсветки.
 pub const HIGHLIGHT_LIMIT: usize = 64 * 1024;
 
 /// Предел раскраски CSV в байтах; дальше — текст без раскраски.

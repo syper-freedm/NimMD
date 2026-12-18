@@ -295,16 +295,21 @@ pnpm -C apps/desktop tauri build --debug --no-bundle
 - `nimmd file.md` открывает файл в режиме редактирования,
   `nimmd --view file.md` — в режиме просмотра (для имени с дефисом используйте
   `nimmd -- -file.md`). Повторный вызов передаёт запрос уже работающему процессу.
-- Поддерживаются просмотр и редактирование (сохранение по ⌘S) файлов
-  Markdown (`.md`, `.markdown`, `.mdown`, `.mkd`), TOML (`.toml`), YAML
-  (`.yaml`, `.yml`), JSON (`.json`, `.jsonc`, `.jsonl`, `.ndjson`, `.geojson`),
-  CSV (`.csv`) и текста (`.txt`). В Quick Look файлы Markdown, TOML, YAML и
-  JSON (включая `.jsonc`, `.jsonl`, `.ndjson`, `.geojson`) открываются с
-  оформлением и подсветкой, для `.txt` сохраняется системный предпросмотр, а
-  для `.csv` на новых версиях macOS встроенный системный Quick Look может
-  показывать таблицу вместо расширения NimMD (кнопка «Открыть в NimMD»
-  открывает файл с раскраской столбцов). Неизвестное расширение обрабатывается
-  как Markdown.
+- Поддерживаются просмотр и редактирование (сохранение по ⌘S, поиск по ⌘F с
+  подсветкой всех совпадений и навигацией стрелками) файлов Markdown (`.md`,
+  `.markdown`, `.mdown`, `.mkd`), TOML (`.toml`), YAML (`.yaml`, `.yml`), JSON
+  (`.json`, `.jsonc`, `.jsonl`, `.ndjson`, `.geojson`), CSV (`.csv`), Makefile
+  (`Makefile`, `GNUmakefile`, `BSDmakefile`, `.mk`, `.mak`, `.make`), Justfile
+  (`Justfile`, `justfile`, `.justfile`, `.just`) и текста (`.txt`). В Quick Look
+  файлы Markdown, TOML, YAML, JSON (включая `.jsonc`, `.jsonl`, `.ndjson`,
+  `.geojson`), Makefile (`public.make-source`) и Justfile (`.just`, `.justfile`)
+  открываются с оформлением и подсветкой; файлы `Justfile` без расширения macOS
+  определяет как `public.data`, поэтому для них используйте открытие в NimMD
+  (например, перетаскиванием или через `nimmd Justfile`). Для `.txt` сохраняется
+  системный предпросмотр, а для `.csv` на новых версиях macOS встроенный
+  системный Quick Look может показывать таблицу вместо расширения NimMD (кнопка
+  «Открыть в NimMD» открывает файл с раскраской столбцов). Неизвестное
+  расширение обрабатывается как Markdown.
 - Сохранение в редакторе выполняется по ⌘S; при несохранённых изменениях в
   кнопке закрытия окна отображается точка, а при закрытии запрашивается
   подтверждение.

@@ -80,12 +80,19 @@ final class PreviewViewController: NSViewController, QLPreviewingController, WKN
     )
 
     var options = nimmd_render_options_v1_default()
-    switch url.pathExtension.lowercased() {
-    case "toml": options.kind = UInt8(NIMMD_KIND_TOML)
-    case "yaml", "yml": options.kind = UInt8(NIMMD_KIND_YAML)
-    case "json", "jsonc", "jsonl", "ndjson", "geojson": options.kind = UInt8(NIMMD_KIND_JSON)
-    case "csv": options.kind = UInt8(NIMMD_KIND_CSV)
-    default: break
+    switch url.lastPathComponent.lowercased() {
+    case "makefile", "gnumakefile", "bsdmakefile": options.kind = UInt8(NIMMD_KIND_MAKEFILE)
+    case "justfile", ".justfile": options.kind = UInt8(NIMMD_KIND_JUSTFILE)
+    default:
+      switch url.pathExtension.lowercased() {
+      case "toml": options.kind = UInt8(NIMMD_KIND_TOML)
+      case "yaml", "yml": options.kind = UInt8(NIMMD_KIND_YAML)
+      case "json", "jsonc", "jsonl", "ndjson", "geojson": options.kind = UInt8(NIMMD_KIND_JSON)
+      case "csv": options.kind = UInt8(NIMMD_KIND_CSV)
+      case "mk", "mak", "make", "gmk", "makefile": options.kind = UInt8(NIMMD_KIND_MAKEFILE)
+      case "just", "justfile": options.kind = UInt8(NIMMD_KIND_JUSTFILE)
+      default: break
+      }
     }
     let source = try file.read(upToCount: 2 * options.max_bytes + 9) ?? Data()
     let buffer = PreviewResources.vendorOrigin.withCString { baseURL in

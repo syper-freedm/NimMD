@@ -90,8 +90,35 @@ fn file_kind_from_extension() {
         ("ndjson", FileKind::Json),
         ("GeoJson", FileKind::Json),
         ("CSV", FileKind::Csv),
+        ("mk", FileKind::Makefile),
+        ("MAK", FileKind::Makefile),
+        ("make", FileKind::Makefile),
+        ("gmk", FileKind::Makefile),
+        ("Makefile", FileKind::Makefile),
+        ("just", FileKind::Justfile),
+        ("JUSTFILE", FileKind::Justfile),
     ] {
         assert_eq!(FileKind::from_extension(ext), Some(kind), "{ext:?}");
+    }
+    for (name, expected) in [
+        ("Makefile", Some(FileKind::Makefile)),
+        ("makefile", Some(FileKind::Makefile)),
+        ("GNUmakefile", Some(FileKind::Makefile)),
+        ("BSDmakefile", Some(FileKind::Makefile)),
+        ("rules.mk", Some(FileKind::Makefile)),
+        ("rules.mak", Some(FileKind::Makefile)),
+        ("rules.make", Some(FileKind::Makefile)),
+        ("foo.makefile", Some(FileKind::Makefile)),
+        ("Justfile", Some(FileKind::Justfile)),
+        ("justfile", Some(FileKind::Justfile)),
+        (".justfile", Some(FileKind::Justfile)),
+        ("tasks.just", Some(FileKind::Justfile)),
+        ("ci.justfile", Some(FileKind::Justfile)),
+        ("Makefile.md", Some(FileKind::Markdown)),
+        (".mk", None),
+        ("README", None),
+    ] {
+        assert_eq!(FileKind::from_file_name(name), expected, "{name:?}");
     }
     for ext in ["md ", "json.bak", "tsv", "yam", "текст"] {
         assert_eq!(FileKind::from_extension(ext), None, "{ext:?}");
@@ -112,6 +139,8 @@ fn file_kind_serde_lowercase() {
         (FileKind::Toml, "toml"),
         (FileKind::Yaml, "yaml"),
         (FileKind::Csv, "csv"),
+        (FileKind::Makefile, "makefile"),
+        (FileKind::Justfile, "justfile"),
         (FileKind::Text, "text"),
     ] {
         let json = format!("\"{name}\"");
@@ -124,11 +153,23 @@ fn file_kind_serde_lowercase() {
 #[test]
 fn toml_yaml_json_highlighted_in_data_wrapper() {
     let cases = [
-        ("[server]\nport = 8080\n", FileKind::Toml, "toml"),
-        ("a: &x 1\nb: *x\n", FileKind::Yaml, "yaml"),
-        ("{\"a\": [1, true, null]}\n", FileKind::Json, "json"),
+        ("[server]\nport = 8080\n", FileKind::Toml, "toml", "toml"),
+        ("a: &x 1\nb: *x\n", FileKind::Yaml, "yaml", "yaml"),
+        ("{\"a\": [1, true, null]}\n", FileKind::Json, "json", "json"),
+        (
+            "build: main.c\n\t$(CC) -o app main.c\n",
+            FileKind::Makefile,
+            "makefile",
+            "makefile",
+        ),
+        (
+            "set shell := [\"bash\", \"-cu\"]\nbuild name=\"app\":\n\techo {{name}}\n",
+            FileKind::Justfile,
+            "justfile",
+            "just",
+        ),
     ];
-    for (src, kind, name) in cases {
+    for (src, kind, name, scope) in cases {
         let out = data(src, kind);
         let main = format!("<main class=\"nimmd nimmd-data\" data-kind=\"{name}\">");
         assert!(out.body.starts_with(&main), "{}", out.body);
@@ -137,7 +178,7 @@ fn toml_yaml_json_highlighted_in_data_wrapper() {
         let pre = pre(&out.body);
         assert!(pre.contains("<span class=\""), "{pre}");
         assert!(
-            classes(pre).iter().any(|c| c.contains(name)),
+            classes(pre).iter().any(|c| c.contains(scope)),
             "{name}: {pre}"
         );
         assert_eq!(visible(pre), src, "{name}");
@@ -161,6 +202,27 @@ fn toml_yaml_json_highlighted_in_data_wrapper() {
         "{}",
         toml.body
     );
+
+    let just = data(
+        "label := \"a # b\"\nbuild: lint # комментарий\n\techo \"${#arr[@]}\"\n\t#! /usr/bin/env bash\ntest:\n\techo ok\n",
+        FileKind::Justfile,
+    );
+    let just_pre = pre(&just.body);
+    assert!(
+        just_pre.contains("<span class=\"string quoted double just\">")
+            && just_pre.contains(
+                "a # b<span class=\"punctuation definition string end just\">&quot;</span></span>"
+            ),
+        "строка с # не должна обрываться комментарием: {just_pre}"
+    );
+    assert!(
+        just_pre.contains("entity name function recipe just\">test</span>"),
+        "комментарий в зависимостях не должен ломать следующий рецепт: {just_pre}"
+    );
+    assert!(
+        just_pre.contains("variable other shell just\">${#arr[@]}</span>"),
+        "# внутри shell-тела не должен начинать комментарий: {just_pre}"
+    );
 }
 
 #[test]
@@ -181,7 +243,9 @@ fn json_file_classes_match_markdown_block() {
     let src = "{\"a\": [1, true, null]}\n";
     let file = data(src, FileKind::Json);
     let md = render(
-        &format!("```json\n{src}```\n\n```toml\na = 1\n```\n"),
+        &format!(
+            "```json\n{src}```\n\n```toml\na = 1\n```\n\n```makefile\nall:\n\techo ok\n```\n\n```just\nbuild:\n\techo ok\n```\n\n```justfile\ntest:\n\techo ok\n```\n"
+        ),
         &RenderOptions::default(),
     );
     let blocks: Vec<&str> = md
@@ -193,11 +257,26 @@ fn json_file_classes_match_markdown_block() {
             code.split_once('>').unwrap().1
         })
         .collect();
-    assert_eq!(blocks.len(), 2, "{}", md.body);
+    assert_eq!(blocks.len(), 5, "{}", md.body);
     assert_eq!(classes(pre(&file.body)), classes(blocks[0]), "{}", md.body);
     assert_eq!(visible(blocks[0]), src);
     assert!(
         blocks[1].contains("<span class=\"source toml"),
+        "{}",
+        md.body
+    );
+    assert!(
+        blocks[2].contains("<span class=\"source makefile"),
+        "{}",
+        md.body
+    );
+    assert!(
+        blocks[3].contains("<span class=\"source just"),
+        "{}",
+        md.body
+    );
+    assert!(
+        blocks[4].contains("<span class=\"source just"),
         "{}",
         md.body
     );
@@ -591,6 +670,8 @@ fn random_data_keeps_text() {
             FileKind::Json,
             FileKind::Toml,
             FileKind::Yaml,
+            FileKind::Makefile,
+            FileKind::Justfile,
         ] {
             let out = data(&src, kind);
             assert_eq!(visible(pre(&out.body)), expected, "{kind:?}: {src:?}");
@@ -635,6 +716,8 @@ fn data_limits_follow_kind() {
         ("{\"k\": 1}\n", FileKind::Json),
         ("k: 1\n", FileKind::Yaml),
         ("k = 1\n", FileKind::Toml),
+        ("all:\n\techo ok\n", FileKind::Makefile),
+        ("all:\n\techo ok\n", FileKind::Justfile),
     ] {
         let src = line.repeat(HIGHLIGHT_LIMIT / line.len() + 100);
         let out = data(&src, kind);

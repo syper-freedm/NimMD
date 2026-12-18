@@ -1,0 +1,238 @@
+%YAML 1.2
+---
+# Собственная грамматика NimMD для Justfile (лицензия MIT, см. корневой LICENSE).
+name: Just
+scope: source.just
+version: 2
+
+file_extensions:
+  - just
+  - justfile
+
+hidden_file_extensions:
+  - Justfile
+  - .justfile
+
+contexts:
+  main:
+    - include: comments
+    - include: attributes
+    - include: directives
+    - include: assignment
+    - include: recipe-header
+    - include: strings
+    - include: expressions
+
+  comments:
+    - match: ^#!.*$
+      scope: comment.line.shebang.just
+    - match: \#.*$
+      scope: comment.line.number-sign.just
+
+  attributes:
+    - match: ^[ \t]*(\[)
+      captures:
+        1: punctuation.section.brackets.begin.just
+      push: attribute-body
+
+  attribute-body:
+    - meta_scope: meta.attribute.just
+    - match: \]
+      scope: punctuation.section.brackets.end.just
+      pop: 1
+    - match: '[A-Za-z_][A-Za-z0-9_-]*'
+      scope: storage.modifier.attribute.just
+    - match: '[:,=]'
+      scope: punctuation.separator.just
+    - match: '\('
+      scope: punctuation.section.parens.begin.just
+    - match: '\)'
+      scope: punctuation.section.parens.end.just
+    - include: strings
+    - match: \n
+      pop: 1
+
+  directives:
+    - match: ^[ \t]*(set|alias|export|unexport|import|mod)\b(\??)(?![ \t]*:)
+      captures:
+        1: keyword.control.directive.just
+        2: keyword.operator.optional.just
+      push: directive-rest
+
+  directive-rest:
+    - match: $\n?
+      pop: 1
+    - match: ':='
+      scope: keyword.operator.assignment.just
+    - match: '='
+      scope: keyword.operator.assignment.just
+    - match: '\b(true|false)\b'
+      scope: constant.language.boolean.just
+    - include: strings
+    - include: comments
+    - include: expressions
+
+  assignment:
+    - match: ^[ \t]*([A-Za-z_][A-Za-z0-9_-]*)[ \t]*(:=)
+      captures:
+        1: variable.other.assignment.just
+        2: keyword.operator.assignment.just
+      push: expression-line
+
+  expression-line:
+    - match: $\n?
+      pop: 1
+    - include: strings
+    - include: comments
+    - include: expressions
+
+  recipe-header:
+    - match: ^[ \t]*(@?)([A-Za-z_][A-Za-z0-9_-]*)(?=[^:\n#]*:(?!\=))
+      captures:
+        1: keyword.operator.quiet.just
+        2: entity.name.function.recipe.just
+      push: recipe-parameters
+
+  recipe-parameters:
+    - match: ':(?!\=)'
+      scope: punctuation.separator.recipe.just
+      set: recipe-dependencies
+    - match: $\n?
+      pop: 1
+    - include: strings
+    - include: comments
+    - match: '[+*]'
+      scope: keyword.operator.variadic.just
+    - match: '='
+      scope: keyword.operator.assignment.just
+    - match: '\('
+      scope: punctuation.section.parens.begin.just
+      push: paren-expression
+    - match: '[A-Za-z_][A-Za-z0-9_-]*'
+      scope: variable.parameter.just
+
+  recipe-dependencies:
+    - match: $\n?
+      set: recipe-body
+    - include: comments
+    - match: '&&'
+      scope: keyword.operator.logical.just
+    - match: '\('
+      scope: punctuation.section.parens.begin.just
+      push: paren-expression
+    - match: '[A-Za-z_][A-Za-z0-9_-]*'
+      scope: entity.name.function.dependency.just
+
+  paren-expression:
+    - match: '\)'
+      scope: punctuation.section.parens.end.just
+      pop: 1
+    - include: expressions
+
+  recipe-body:
+    # Первая непустая строка с отступом запускает тело рецепта; любая строка без отступа завершает его.
+    - match: ^(?=\S)
+      pop: 1
+    - match: ^[ \t]+#!.*$
+      scope: comment.line.shebang.just
+    - include: interpolation
+    - match: ^([ \t]+)([@-])
+      captures:
+        2: keyword.operator.prefix.just
+    - match: \$[A-Za-z_][A-Za-z0-9_]*
+      scope: variable.other.shell.just
+    - match: \$\{[^}]*\}
+      scope: variable.other.shell.just
+
+  interpolation:
+    - match: '\{\{'
+      scope: punctuation.section.interpolation.begin.just
+      push: interpolation-body
+
+  interpolation-body:
+    - meta_scope: meta.interpolation.just
+    - match: '\}\}'
+      scope: punctuation.section.interpolation.end.just
+      pop: 1
+    - include: expressions
+
+  expressions:
+    - match: '\b(if|else)\b'
+      scope: keyword.control.conditional.just
+    - match: '\b(true|false)\b'
+      scope: constant.language.boolean.just
+    - match: '\b(env_var|env_var_or_default|env|os|os_family|arch|num_cpus|justfile|justfile_directory|just_executable|just_pid|invocation_directory|invocation_directory_native|source_file|source_directory|module_file|module_directory|module_path|is_dependency|quote|replace|replace_regex|trim|trim_start|trim_end|trim_start_match|trim_end_match|trim_start_matches|trim_end_matches|prepend|append|encode_uri_component|capitalize|kebabcase|lowercamelcase|lowercase|shoutykebabcase|shoutysnakecase|snakecase|titlecase|uppercamelcase|uppercase|absolute_path|clean|extension|file_name|file_stem|parent_directory|without_extension|canonicalize|path_exists|join|error|assert|which|require|semver_matches|sha256|sha256_file|blake3|blake3_file|uuid|datetime|datetime_utc|shell|style)\b(?=\s*\()'
+      scope: support.function.builtin.just
+    - match: '(==|!=|=~|\+)'
+      scope: keyword.operator.comparison.just
+    - match: '[A-Za-z_][A-Za-z0-9_-]*(?=\s*\()'
+      scope: entity.name.function.call.just
+    - match: '[A-Za-z_][A-Za-z0-9_-]*'
+      scope: variable.other.just
+    - match: '\('
+      scope: punctuation.section.parens.begin.just
+    - match: '\)'
+      scope: punctuation.section.parens.end.just
+    - match: ','
+      scope: punctuation.separator.just
+    - include: strings
+
+  strings:
+    - match: '"""'
+      scope: punctuation.definition.string.begin.just
+      push: triple-double-quoted-string
+    - match: "'''"
+      scope: punctuation.definition.string.begin.just
+      push: triple-single-quoted-string
+    - match: '"'
+      scope: punctuation.definition.string.begin.just
+      push: double-quoted-string
+    - match: "'"
+      scope: punctuation.definition.string.begin.just
+      push: single-quoted-string
+    - match: '```'
+      scope: punctuation.definition.string.begin.just
+      push: triple-backtick-string
+    - match: '`'
+      scope: punctuation.definition.string.begin.just
+      push: backtick-string
+
+  triple-double-quoted-string:
+    - meta_scope: string.quoted.double.triple.just
+    - match: '\\.'
+      scope: constant.character.escape.just
+    - match: '"""'
+      scope: punctuation.definition.string.end.just
+      pop: 1
+
+  triple-single-quoted-string:
+    - meta_scope: string.quoted.single.triple.just
+    - match: "'''"
+      scope: punctuation.definition.string.end.just
+      pop: 1
+
+  double-quoted-string:
+    - meta_scope: string.quoted.double.just
+    - match: '\\.'
+      scope: constant.character.escape.just
+    - match: '"'
+      scope: punctuation.definition.string.end.just
+      pop: 1
+
+  single-quoted-string:
+    - meta_scope: string.quoted.single.just
+    - match: "'"
+      scope: punctuation.definition.string.end.just
+      pop: 1
+
+  triple-backtick-string:
+    - meta_scope: string.interpolated.backtick.triple.just
+    - match: '```'
+      scope: punctuation.definition.string.end.just
+      pop: 1
+
+  backtick-string:
+    - meta_scope: string.interpolated.backtick.just
+    - match: '`'
+      scope: punctuation.definition.string.end.just
+      pop: 1

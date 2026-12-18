@@ -86,6 +86,20 @@
         "role": "Editor"
       },
       {
+        "ext": ["mk", "mak", "make", "gmk", "makefile"],
+        "contentTypes": ["public.make-source"],
+        "name": "Makefile",
+        "mimeType": "text/x-makefile",
+        "role": "Editor"
+      },
+      {
+        "ext": ["just", "justfile"],
+        "contentTypes": ["io.github.syper-freedm.nimmd.just"],
+        "name": "Justfile",
+        "mimeType": "text/plain",
+        "role": "Editor"
+      },
+      {
         "ext": ["txt"],
         "name": "Текст",
         "mimeType": "text/plain",

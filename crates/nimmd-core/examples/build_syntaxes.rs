@@ -12,11 +12,14 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mut builder = SyntaxSet::load_defaults_newlines().into_builder();
     builder.add_from_folder(assets.join("syntaxes"), true)?;
     let set = builder.build();
-    if set.find_syntax_by_token("toml").is_none() {
-        return Err("в наборе нет грамматики TOML".into());
+    for token in ["toml", "makefile", "just", "justfile"] {
+        let found = set.find_syntax_by_token(token);
+        if found.is_none_or(|syntax| syntax.name == "Plain Text") {
+            return Err(format!("в наборе нет грамматики {token}").into());
+        }
     }
     // Без сжатия: ленивые синтаксисы в дампе уже сжаты
     dump_to_uncompressed_file(&set, assets.join("syntaxes.packdump"))?;
-    println!("TOML: ok");
+    println!("TOML, Makefile, Just: ok");
     Ok(())
 }

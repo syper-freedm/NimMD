@@ -18,6 +18,7 @@ import { blockPreview } from "./block-preview";
 import { codePreview } from "./code-preview";
 import { dataHighlight } from "./data-highlight";
 import { editorText, normalizeCrlf, type FileKind } from "./editor-file";
+import { editorSearchExtension } from "./editor-search";
 import { editorLinks, inlineDecorations } from "./inline-preview";
 import { markdownLanguage } from "./markdown";
 import { isDarkTheme, watchTheme } from "./theme";
@@ -120,6 +121,8 @@ const editorLabels: Readonly<Record<FileKind, string>> = {
   yaml: "Исходный текст YAML",
   json: "Исходный текст JSON",
   csv: "Исходный текст CSV",
+  makefile: "Исходный текст Makefile",
+  justfile: "Исходный текст Justfile",
   text: "Исходный текст",
 };
 
@@ -196,6 +199,7 @@ export function mountEditor(
         EditorView.lineWrapping,
         history(),
         editorTheme,
+        editorSearchExtension(),
         ...modeExtensions,
       ],
     }),

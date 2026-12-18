@@ -36,6 +36,8 @@
 				<string>public.ndjson</string>
 				<string>io.github.syper-freedm.nimmd.json-extended</string>
 				<string>public.comma-separated-values-text</string>
+				<string>public.make-source</string>
+				<string>io.github.syper-freedm.nimmd.just</string>
 			</array>
 			<key>QLSupportsSearchableItems</key>
 			<false/>

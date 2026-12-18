@@ -29,6 +29,8 @@ test.each<[FileKind, string]>([
   ["yaml", "Исходный текст YAML"],
   ["json", "Исходный текст JSON"],
   ["csv", "Исходный текст CSV"],
+  ["makefile", "Исходный текст Makefile"],
+  ["justfile", "Исходный текст Justfile"],
   ["text", "Исходный текст"],
 ])(
   "отключает Markdown-разметку для %s и выставляет data-kind и aria-label",
@@ -50,11 +52,15 @@ test.each<[FileKind, string]>([
   },
 );
 
-test.each<["toml" | "yaml" | "json" | "csv", string]>([
+test.each<
+  ["toml" | "yaml" | "json" | "csv" | "makefile" | "justfile", string]
+>([
   ["toml", "a = 1\n"],
   ["yaml", "a: 1\n"],
   ["json", '{"a": 1}\n'],
   ["csv", "a,b\n1,2\n"],
+  ["makefile", "all:\n\techo ok\n"],
+  ["justfile", "build:\n\techo ok\n"],
 ])(
   "подсвечивает %s через IPC highlight, обновляет после правки и игнорирует устаревший ответ",
   async (kind, source) => {
@@ -209,6 +215,13 @@ test("пустой экран перечисляет все редактируе
     ".ndjson",
     ".geojson",
     ".csv",
+    "Makefile",
+    ".mk",
+    ".mak",
+    ".make",
+    "Justfile",
+    ".just",
+    ".justfile",
     ".txt",
   ]) {
     expect(note).toContain(ext);

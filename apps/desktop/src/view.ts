@@ -1,9 +1,11 @@
 import { invoke } from "@tauri-apps/api/core";
+import { domSearchTarget } from "./dom-search";
 import {
   documentFragment,
   showBlockMessage,
   type RenderedView,
 } from "./document-fragment";
+import { attachFindBar, type FindBarController } from "./find-bar";
 import "./style.css";
 import type { Launch } from "./launch";
 import { isDarkTheme, watchTheme } from "./theme";
@@ -25,6 +27,7 @@ const viewError =
   "Не удалось показать документ. Закройте окно и откройте файл снова.";
 
 const diagramWatchers = new WeakMap<HTMLElement, () => void>();
+const findBarControllers = new WeakMap<HTMLElement, FindBarController>();
 
 async function renderBlocks(
   main: HTMLElement,
@@ -119,6 +122,8 @@ function watchWindowErrors(
 export async function showView(root: HTMLElement): Promise<void> {
   diagramWatchers.get(root)?.();
   diagramWatchers.delete(root);
+  findBarControllers.get(root)?.destroy();
+  findBarControllers.delete(root);
   const notice = document.createElement("div");
   notice.id = "launch-notice";
   const status = document.createElement("p");
@@ -143,9 +148,18 @@ export async function showView(root: HTMLElement): Promise<void> {
     return;
   }
 
+  main.tabIndex = -1;
   status.replaceWith(main);
+  const searchTarget = domSearchTarget(main);
+  const findBar = attachFindBar(root, () => searchTarget);
+  findBarControllers.set(root, findBar);
   documentShown();
-  await Promise.all([launchReady, renderBlocks(main, root)]);
+  await Promise.all([
+    launchReady,
+    renderBlocks(main, root).then(() => {
+      findBar.refresh();
+    }),
+  ]);
 }
 
 const root = document.getElementById("app");

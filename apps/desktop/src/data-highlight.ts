@@ -13,7 +13,13 @@ import {
 } from "@codemirror/view";
 import { invoke } from "@tauri-apps/api/core";
 
-export type DataHighlightKind = "toml" | "yaml" | "json" | "csv";
+export type DataHighlightKind =
+  | "toml"
+  | "yaml"
+  | "json"
+  | "csv"
+  | "makefile"
+  | "justfile";
 
 interface Span {
   start: number;

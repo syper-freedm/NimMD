@@ -1,9 +1,12 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import type { EditorView } from "@codemirror/view";
+import { domSearchTarget } from "./dom-search";
 import { documentFragment } from "./document-fragment";
+import { attachFindBar, type FindBarController } from "./find-bar";
 import { documentShown } from "./update-banner";
 import type { EditorFile, EditorDocument, ReadOnlyReason } from "./editor-file";
+import type { SearchTarget } from "./search-match";
 
 export interface Launch {
   mode: "edit" | "view";
@@ -31,6 +34,8 @@ function readOnlyFrame(
   main.append(banner, text);
   return main;
 }
+
+const launchFindBars = new WeakMap<HTMLElement, FindBarController>();
 
 async function openEditor(
   root: HTMLElement,
@@ -93,28 +98,40 @@ async function openEditor(
     if (isClosing()) return;
     // Первый кадр уже в DOM: теперь Rust может запускать таймер автопроверки.
     documentShown();
-    const [{ mountEditor, setEditorLocked }, { EditorFile }] =
-      await Promise.all([import("./editor"), import("./editor-file")]);
+    const [{ mountEditor, setEditorLocked }, { EditorFile }, { editorSearchTarget }] =
+      await Promise.all([
+        import("./editor"),
+        import("./editor-file"),
+        import("./editor-search"),
+      ]);
     if (isClosing()) return;
     const notice = document.createElement("div");
     const editorRoot = document.createElement("div");
     editorRoot.className = "nimmd editor-document";
     let view: EditorView | undefined;
+    let searchTarget: SearchTarget | null = null;
+    launchFindBars.get(root)?.destroy();
+    const findBar: FindBarController = attachFindBar(root, () => searchTarget);
+    launchFindBars.set(root, findBar);
     let titleUpdate = Promise.resolve();
     const show = (next: EditorDocument, frame?: HTMLElement) => {
       const focused = view?.hasFocus ?? true;
+      searchTarget?.clear();
+      searchTarget = null;
       view?.destroy();
       view = undefined;
       if (next.source === null) {
-        content.replaceChildren(
-          notice,
+        const readOnlyNode =
           frame ??
-            readOnlyFrame(
-              content.ownerDocument,
-              next.readOnlyReason,
-              next.readOnlyText,
-            ),
-        );
+          readOnlyFrame(
+            content.ownerDocument,
+            next.readOnlyReason,
+            next.readOnlyText,
+          );
+        content.replaceChildren(notice, readOnlyNode);
+        const pre = readOnlyNode.querySelector("pre");
+        searchTarget = pre ? domSearchTarget(pre) : null;
+        findBar.refresh();
         return;
       }
       content.replaceChildren(editorRoot);
@@ -124,11 +141,14 @@ async function openEditor(
         windowLabel: next.windowLabel,
         onChange: () => {
           file?.changed();
+          findBar.refresh();
         },
         onSave: () => {
           void file?.save();
         },
       });
+      searchTarget = editorSearchTarget(view);
+      findBar.refresh();
       if (focused) view.focus();
     };
     show(payload, firstFrame);
@@ -168,6 +188,8 @@ async function openEditor(
     });
     if (hasPendingChange()) await file.refresh();
   } catch (error) {
+    launchFindBars.get(root)?.destroy();
+    launchFindBars.delete(root);
     status.setAttribute("role", "alert");
     status.textContent =
       typeof error === "string"
@@ -213,7 +235,7 @@ function renderEmptySummary(
   const note = doc.createElement("p");
   note.className = "empty-state-note";
   note.textContent =
-    "Для редактирования подходят Markdown (.md, .markdown, .mdown, .mkd), TOML (.toml), YAML (.yaml, .yml), JSON (.json, .jsonc, .jsonl, .ndjson, .geojson), CSV (.csv) и текст (.txt); сохранение — по ⌘S.";
+    "Для редактирования подходят Markdown (.md, .markdown, .mdown, .mkd), TOML (.toml), YAML (.yaml, .yml), JSON (.json, .jsonc, .jsonl, .ndjson, .geojson), CSV (.csv), Makefile (Makefile, .mk, .mak, .make), Justfile (Justfile, .just, .justfile) и текст (.txt); сохранение — по ⌘S, поиск — по ⌘F.";
 
   const nodes: HTMLElement[] = [heading];
   if (errorList !== null) nodes.push(errorList);
